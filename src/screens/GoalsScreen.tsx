@@ -219,6 +219,8 @@ function GoalRow({ goal, statusColor }: { goal: Goal; statusColor: string }) {
               goal.status === 'dropped' && styles.strike,
             ]}
           >
+            {goal.recurring ? '🔁 ' : ''}
+            {goal.parent_id ? '↳ ' : ''}
             {a ? `${a.emoji} ` : ''}
             {goal.title}
           </Text>

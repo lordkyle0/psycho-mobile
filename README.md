@@ -32,6 +32,10 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
   gratitudes, victoires, leçons, notes). Sauvegarde automatique pendant la frappe.
 - **Objectifs** jour / semaine ISO / mois / trimestre / année : statut, progression, archétype associé, notes ; par
   période, une évaluation et une note de bilan ; anneau « atteints », répartition des statuts, progression moyenne.
+- **Objectifs récurrents** : dans la fiche d'un objectif, « Répéter chaque jour / semaine / mois… » le recrée à zéro à
+  chaque nouvelle période (à l'ouverture de l'app). Couper la répétition ou supprimer la dernière occurrence arrête la
+  série. **Étapes** : un objectif d'une semaine ou plus se découpe en objectifs de l'horizon inférieur
+  (année › trimestre › mois › semaine › jour), avec le compte des étapes atteintes.
 - **Progrès** (7, 30 ou 90 jours) — graphiques :
   - anneau de régularité (jours avec bilan) et moyennes humeur / énergie / stress / sommeil ;
   - courbes d'humeur, d'énergie, de stress et de sommeil (par jour sur 7 jours, moyenne hebdomadaire au-delà) ;
@@ -113,7 +117,7 @@ Le script crée une feuille par table :
 | `checkins` | `2026-10-31` | humeur, énergie, stress, sommeil, intention, gratitudes, victoires, leçons, notes, matin / soir validés |
 | `archetype_scores` | `2026-10-31:roi` | plénitude (1–5), ombre (1–5) |
 | `program_log` | `2026-10-31:bible` | pratique du jour cochée ou non |
-| `goals` | UUID | période, clé (`2026-W44`, `2026-Q4`…), intitulé, notes, statut, progression, archétype |
+| `goals` | UUID | période, clé (`2026-W44`, `2026-Q4`…), intitulé, notes, statut, progression, archétype, répétition (`recurring`, `series_id`), objectif parent (`parent_id`) |
 | `reviews` | `week:2026-W44` | évaluation et note de bilan de la période |
 
 Chaque ligne porte `updated_at`, `deleted` (suppression logique) et `_synced_at` (heure serveur, pour ne renvoyer que les

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RingChart } from '@/components/charts';
 import { Screen } from '@/components/layout/Screen';
@@ -7,12 +7,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
+import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ARCHETYPES, archetypesForProfile } from '@/content/archetypes';
+import { useDbQuery } from '@/hooks/useDb';
 import type { RootStackParamList } from '@/navigation/types';
 import {
+  createGoal,
   deleteGoal,
   getGoal,
   GOAL_STATUS_LABELS,
+  listSteps,
+  STEP_PERIOD,
   updateGoal,
   type Goal,
   type GoalStatus,
@@ -20,8 +25,16 @@ import {
 import { useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
-import { PERIOD_LABELS } from '@/utils/dates';
+import { PERIOD_LABELS, periodKey, type Period } from '@/utils/dates';
 import { buildRing } from '@/utils/stats';
+
+const REPEAT_LABELS: Record<Period, string> = {
+  day: 'chaque jour',
+  week: 'chaque semaine',
+  month: 'chaque mois',
+  quarter: 'chaque trimestre',
+  year: 'chaque année',
+};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GoalDetail'>;
 
@@ -49,10 +62,25 @@ export function GoalDetailScreen({ route, navigation }: Props) {
       </Screen>
     );
   }
-  return <Editor goal={goal} onDeleted={() => navigation.goBack()} />;
+  return (
+    <Editor
+      key={goal.id}
+      goal={goal}
+      onDeleted={() => navigation.goBack()}
+      onOpen={goalId => navigation.push('GoalDetail', { goalId })}
+    />
+  );
 }
 
-function Editor({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
+function Editor({
+  goal,
+  onDeleted,
+  onOpen,
+}: {
+  goal: Goal;
+  onDeleted: () => void;
+  onOpen: (goalId: string) => void;
+}) {
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),
@@ -64,7 +92,31 @@ function Editor({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
   const [status, setStatus] = useState(goal.status);
   const [progress, setProgress] = useState(goal.progress ?? 0);
   const [archetype, setArchetype] = useState(goal.archetype);
+  const [recurring, setRecurring] = useState(!!goal.recurring);
+  const [stepTitle, setStepTitle] = useState('');
   const deleted = useRef(false);
+  const stepPeriod = STEP_PERIOD[goal.period];
+  const related = useDbQuery(
+    () => ({
+      steps: listSteps(goal.id),
+      parent: goal.parent_id ? getGoal(goal.parent_id) : null,
+    }),
+    [goal.id, goal.parent_id],
+  );
+  const stepsDone = related.steps.filter(s => s.status === 'done').length;
+
+  const addStep = async () => {
+    const trimmed = stepTitle.trim();
+    if (!trimmed || !stepPeriod) return;
+    setStepTitle('');
+    await createGoal(
+      stepPeriod,
+      periodKey(stepPeriod, new Date()),
+      trimmed,
+      archetype,
+      goal.id,
+    );
+  };
 
   // Enregistre le texte en cours si l'on quitte l'écran sans perte de focus.
   const latest = useRef({ title, notes });
@@ -121,6 +173,15 @@ function Editor({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
   return (
     <Screen nested>
       <Card style={styles.card}>
+        {related.parent ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ouvrir l'objectif ${related.parent.title}`}
+            onPress={() => related.parent && onOpen(related.parent.id)}
+          >
+            <Text style={styles.link}>↑ Étape de : {related.parent.title}</Text>
+          </Pressable>
+        ) : null}
         <Input
           label="Intitulé"
           value={title}
@@ -129,7 +190,90 @@ function Editor({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) {
             title.trim() && updateGoal(goal.id, { title: title.trim() })
           }
         />
+        <View style={styles.between}>
+          <Text style={styles.label}>
+            🔁 Répéter {REPEAT_LABELS[goal.period]}
+          </Text>
+          <Switch
+            accessibilityLabel={`Répéter ${REPEAT_LABELS[goal.period]}`}
+            value={recurring}
+            onValueChange={value => {
+              setRecurring(value);
+              updateGoal(goal.id, { recurring: value ? 1 : 0 });
+            }}
+            trackColor={{ true: colors.primary, false: colors.border }}
+          />
+        </View>
+        {recurring ? (
+          <Text style={styles.muted}>
+            Il sera recréé à zéro à chaque nouvelle période. Pour arrêter, coupe
+            la répétition ou supprime l'objectif.
+          </Text>
+        ) : null}
       </Card>
+
+      {stepPeriod ? (
+        <Card style={styles.card}>
+          <Text style={styles.h3}>Étapes</Text>
+          {related.steps.length > 0 ? (
+            <>
+              <Text style={styles.muted}>
+                {stepsDone}/{related.steps.length} étape
+                {related.steps.length > 1 ? 's' : ''} atteinte
+                {stepsDone > 1 ? 's' : ''}
+              </Text>
+              <ProgressBar
+                value={(stepsDone / related.steps.length) * 100}
+                color={colors.success}
+              />
+            </>
+          ) : (
+            <Text style={styles.muted}>
+              Découpe cet objectif en étapes plus courtes : chacune devient un
+              objectif de l'horizon « {PERIOD_LABELS[stepPeriod].toLowerCase()}{' '}
+              ».
+            </Text>
+          )}
+          {related.steps.map(step => (
+            <Pressable
+              key={step.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Étape ${step.title}, ${
+                GOAL_STATUS_LABELS[step.status]
+              }`}
+              onPress={() => onOpen(step.id)}
+              style={styles.between}
+            >
+              <Text
+                style={[
+                  styles.label,
+                  styles.flex,
+                  step.status === 'dropped' && styles.strike,
+                ]}
+              >
+                {step.status === 'done' ? '✓ ' : '• '}
+                {step.title}
+              </Text>
+              <Text style={styles.muted}>{step.period_key}</Text>
+            </Pressable>
+          ))}
+          <Input
+            placeholder={`Nouvelle étape (${PERIOD_LABELS[
+              stepPeriod
+            ].toLowerCase()} en cours)…`}
+            value={stepTitle}
+            onChangeText={setStepTitle}
+            onSubmitEditing={addStep}
+            returnKeyType="done"
+          />
+          <Button
+            title="Ajouter l'étape"
+            variant="outline"
+            onPress={addStep}
+            disabled={!stepTitle.trim()}
+          />
+        </Card>
+      ) : null}
 
       <Card style={styles.card}>
         <Text style={styles.h3}>Statut et progression</Text>
@@ -222,7 +366,17 @@ function createStyles(
   return StyleSheet.create({
     card: { gap: spacing.md },
     h3: typography.h3,
+    label: typography.label,
     muted: typography.bodySmall,
+    link: { ...typography.caption, color: colors.primary },
+    flex: { flex: 1 },
+    strike: { textDecorationLine: 'line-through', opacity: 0.7 },
+    between: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     progressRow: {
       flexDirection: 'row',

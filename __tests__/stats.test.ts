@@ -39,6 +39,9 @@ function goal(status: Goal['status'], progress: number): Goal {
     archetype: null,
     created_at: '',
     updated_at: '',
+    recurring: null,
+    series_id: null,
+    parent_id: null,
   };
 }
 

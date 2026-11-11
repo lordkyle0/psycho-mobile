@@ -48,6 +48,12 @@ export const SYNC_TABLES = {
     progress: 'int',
     archetype: 'text',
     created_at: 'text',
+    // 1 : l'objectif est recréé à chaque nouvelle période.
+    recurring: 'int',
+    // Identifiant du premier objectif de la série, partagé par ses copies.
+    series_id: 'text',
+    // Objectif d'un horizon plus long dont celui-ci est une étape.
+    parent_id: 'text',
   },
   reviews: { period: 'text', period_key: 'text', rating: 'int', note: 'text' },
 } as const satisfies Record<string, Record<string, ColType>>;

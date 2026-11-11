@@ -3,11 +3,19 @@ import {
   addDays,
   nowIso,
   parseDayKey,
+  periodKey as currentPeriodKey,
   toDayKey,
   type Period,
 } from '@/utils/dates';
 import { uuid } from '@/utils/uuid';
-import { getRow, listRows, softDelete, upsert } from './local-db.service';
+import {
+  dumpRows,
+  getRow,
+  listRows,
+  softDelete,
+  upsert,
+  type Row,
+} from './local-db.service';
 
 // ---------- Bilan quotidien ----------
 
@@ -226,7 +234,21 @@ export interface Goal {
   archetype: ArchetypeKey | null;
   created_at: string;
   updated_at: string;
+  /** 1 : recréé à zéro à chaque nouvelle période. */
+  recurring: number | null;
+  /** Identifiant du premier objectif de la série, partagé par ses copies. */
+  series_id: string | null;
+  /** Objectif d'un horizon plus long dont celui-ci est une étape. */
+  parent_id: string | null;
 }
+
+/** Horizon juste en dessous, pour découper un objectif en étapes. */
+export const STEP_PERIOD: Partial<Record<Period, Period>> = {
+  year: 'quarter',
+  quarter: 'month',
+  month: 'week',
+  week: 'day',
+};
 
 export function listGoals(period: Period, periodKey: string): Goal[] {
   return listRows<Goal>(
@@ -248,6 +270,7 @@ export async function createGoal(
   periodKey: string,
   title: string,
   archetype: ArchetypeKey | null = null,
+  parentId: string | null = null,
 ): Promise<string> {
   const id = uuid();
   await upsert('goals', id, {
@@ -259,6 +282,7 @@ export async function createGoal(
     progress: 0,
     archetype,
     created_at: nowIso(),
+    parent_id: parentId,
   });
   return id;
 }
@@ -266,10 +290,60 @@ export async function createGoal(
 export function updateGoal(
   id: string,
   values: Partial<
-    Pick<Goal, 'title' | 'notes' | 'status' | 'progress' | 'archetype'>
+    Pick<
+      Goal,
+      'title' | 'notes' | 'status' | 'progress' | 'archetype' | 'recurring'
+    >
   >,
 ): Promise<void> {
   return upsert('goals', id, values);
+}
+
+/** Étapes d'un objectif, de la plus ancienne période à la plus récente. */
+export function listSteps(parentId: string): Goal[] {
+  return listRows<Goal>('goals', g => g.parent_id === parentId).sort(
+    (a, b) =>
+      a.period_key.localeCompare(b.period_key) ||
+      a.created_at.localeCompare(b.created_at),
+  );
+}
+
+/**
+ * Recrée pour la période en cours les objectifs qui se répètent. La série suit sa dernière occurrence :
+ * la supprimer ou y couper la répétition arrête la série. L'identifiant de la copie est le même sur tous
+ * les téléphones, pour que la synchronisation ne crée pas de doublon.
+ */
+export async function rollRecurringGoals(now = new Date()): Promise<number> {
+  const latest = new Map<string, Row>();
+  for (const row of dumpRows('goals')) {
+    const series = row.series_id ? String(row.series_id) : row.id;
+    const known = latest.get(series);
+    if (!known || String(row.period_key) > String(known.period_key)) {
+      latest.set(series, row);
+    }
+  }
+  let created = 0;
+  for (const [series, row] of latest) {
+    if (row.deleted || !row.recurring) continue;
+    const period = row.period as Period;
+    const key = currentPeriodKey(period, now);
+    if (String(row.period_key) >= key) continue;
+    await upsert('goals', `${series}:${key}`, {
+      period,
+      period_key: key,
+      title: row.title,
+      notes: '',
+      status: 'todo',
+      progress: 0,
+      archetype: row.archetype,
+      created_at: nowIso(),
+      recurring: 1,
+      series_id: series,
+      parent_id: row.parent_id ?? null,
+    });
+    created++;
+  }
+  return created;
 }
 
 export function deleteGoal(id: string): Promise<void> {
