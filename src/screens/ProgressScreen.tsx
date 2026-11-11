@@ -25,6 +25,7 @@ import {
   PERIODS,
   toDayKey,
 } from '@/utils/dates';
+import { buildInsights } from '@/utils/insights';
 import {
   buildArchetypeProgress,
   buildMetricLine,
@@ -57,6 +58,10 @@ export function ProgressScreen() {
         today,
       ),
       goals: goalStats(),
+      insights: buildInsights(
+        listCheckins(from, today),
+        programCompletion(from, today),
+      ),
     }),
     [from, today],
   );
@@ -107,6 +112,28 @@ export function ProgressScreen() {
           <Stat label="Stress" value={avg('stress')} suffix="/5" />
           <Stat label="Sommeil" value={avg('sleep_hours')} suffix="h" />
         </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.h3}>🔎 Tendances</Text>
+        {data.insights.length === 0 ? (
+          <Text style={styles.muted}>
+            Pas encore de tendance nette sur {range} jours. Elles apparaissent
+            quand le sommeil et les pratiques sont notés assez souvent.
+          </Text>
+        ) : (
+          <>
+            {data.insights.map(insight => (
+              <Text key={insight.id} style={styles.insight}>
+                {insight.emoji} {insight.text}
+              </Text>
+            ))}
+            <Text style={styles.caption}>
+              Ce sont des coïncidences relevées dans ton carnet, pas des preuves
+              de cause.
+            </Text>
+          </>
+        )}
       </Card>
 
       <StatsChart
@@ -264,6 +291,7 @@ function createStyles(
     label: typography.label,
     caption: typography.caption,
     muted: typography.bodySmall,
+    insight: typography.body,
     between: {
       flexDirection: 'row',
       justifyContent: 'space-between',
