@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useLoop } from '@/hooks/useLoop';
 import { selectUnread, useCoachStore } from '@/stores/coach.store';
@@ -44,6 +44,7 @@ function usePulse(active: boolean) {
 
 /** Accès au coach depuis les onglets : discret, il s'efface devant le clavier. */
 export function CoachFab() {
+  const env = useEnv();
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),

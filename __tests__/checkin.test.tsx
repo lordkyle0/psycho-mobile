@@ -16,6 +16,10 @@ jest.mock('@react-navigation/native', () => {
   return { ...actual, useNavigation: () => ({ navigate: jest.fn() }) };
 });
 jest.mock('@/utils/hint', () => ({ showHint: jest.fn() }));
+// Le retour du coach après le bilan suppose un coach configuré.
+jest.mock('@/config/env', () => ({
+  env: { isCoachConfigured: true, isCoachScript: true },
+}));
 jest.mock('@/services/plan.service', () => ({ planTomorrow: jest.fn() }));
 
 const TODAY = toDayKey();

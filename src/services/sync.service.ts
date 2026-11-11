@@ -34,6 +34,10 @@ function isConnected(state: NetInfoState): boolean {
   return state.isConnected;
 }
 
+/** Réponse du script quand le code d'accès ne correspond pas à sa propriété SYNC_TOKEN. */
+const INVALID_TOKEN = 'Jeton invalide';
+class AccessRefused extends Error {}
+
 let inFlight: Promise<SyncResult> | null = null;
 
 /** Envoie les modifications locales puis récupère celles du Google Sheet (fusion par updated_at). */
@@ -106,6 +110,7 @@ async function runSync(): Promise<SyncResult> {
       throw new Error(`réponse illisible (HTTP ${res.status})`);
     }
     const data = serverResponseSchema.parse(json);
+    if (data.error === INVALID_TOKEN) throw new AccessRefused();
     if (!data.ok || !data.serverTime) {
       throw new Error(data.error ?? 'erreur inconnue');
     }
@@ -130,7 +135,9 @@ async function runSync(): Promise<SyncResult> {
     // Le détail technique reste dans les journaux, jamais à l'écran.
     log('échec', e);
     const message =
-      e instanceof Error && e.name === 'AbortError'
+      e instanceof AccessRefused
+        ? 'Code d’accès refusé. Vérifie-le dans Réglages.'
+        : e instanceof Error && e.name === 'AbortError'
         ? 'Délai dépassé'
         : 'La synchronisation n’a pas abouti. Réessaie plus tard.';
     await update({ lastSyncMessage: `Échec : ${message}` });

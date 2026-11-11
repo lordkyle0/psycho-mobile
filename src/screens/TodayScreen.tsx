@@ -5,7 +5,7 @@ import { BarChart, RingChart } from '@/components/charts';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import { buildProgram, MOMENT_LABELS, type Moment } from '@/content/program';
 import { useDbQuery } from '@/hooks/useDb';
 import {
@@ -30,6 +30,7 @@ import { buildPracticeBars, buildRing } from '@/utils/stats';
 const MOMENTS: Moment[] = ['matin', 'journee', 'soir'];
 
 export function TodayScreen() {
+  const env = useEnv();
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),

@@ -17,6 +17,7 @@ import { hydrateDb } from '@/services/local-db.service';
 import { setupNotificationHandlers } from '@/services/notifications.service';
 import { startPlanMonitoring } from '@/services/plan.service';
 import { startSyncMonitoring } from '@/services/sync.service';
+import { useAccessStore } from '@/stores/access.store';
 import { useCoachStore } from '@/stores/coach.store';
 import { useLibraryStore } from '@/stores/library.store';
 import { useLockStore } from '@/stores/lock.store';
@@ -28,6 +29,7 @@ import { ThemeProvider, useTheme } from '@/theme';
 function AppContent() {
   const { colors, isDark } = useTheme();
   const settingsHydrated = useSettingsStore(s => s.isHydrated);
+  const accessHydrated = useAccessStore(s => s.isHydrated);
   const hydrateSettings = useSettingsStore(s => s.hydrate);
   const hydrateCoach = useCoachStore(s => s.hydrate);
   const hydratePlans = usePlanStore(s => s.hydrate);
@@ -38,6 +40,7 @@ function AppContent() {
 
   useEffect(() => {
     hydrateSettings();
+    useAccessStore.getState().hydrate();
     hydrateCoach();
     hydratePlans();
     hydrateLibrary();
@@ -47,7 +50,7 @@ function AppContent() {
       .finally(() => setDbReady(true));
   }, [hydrateSettings, hydrateCoach, hydratePlans, hydrateLibrary, loadVoice]);
 
-  const ready = settingsHydrated && dbReady;
+  const ready = settingsHydrated && accessHydrated && dbReady;
 
   useEffect(() => {
     if (!settingsHydrated) return;

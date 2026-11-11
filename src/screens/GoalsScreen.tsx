@@ -10,7 +10,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Scale } from '@/components/ui/Scale';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import { ARCHETYPES } from '@/content/archetypes';
 import { useDbQuery } from '@/hooks/useDb';
 import {
@@ -48,6 +48,7 @@ const REVIEW_PROMPTS: Record<Period, string> = {
 };
 
 export function GoalsScreen() {
+  const env = useEnv();
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),

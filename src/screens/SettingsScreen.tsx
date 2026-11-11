@@ -14,7 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { TimeStepper } from '@/components/ui/TimeStepper';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import {
   bilanReactionNote,
   coachPrivacyNote,
@@ -38,6 +38,7 @@ import {
 } from '@/services/notifications.service';
 import { canLock, disableLock, enableLock } from '@/services/secure.service';
 import { syncNow } from '@/services/sync.service';
+import { useAccessStore } from '@/stores/access.store';
 import { useLibraryStore } from '@/stores/library.store';
 import { useSettingsStore, type ReminderTime } from '@/stores/settings.store';
 import { useSyncStore } from '@/stores/sync.store';
@@ -55,6 +56,7 @@ const THEME_MODES: Array<{ mode: ThemeMode; label: string }> = [
 ];
 
 export function SettingsScreen() {
+  const env = useEnv();
   const { colors, typography, mode, setMode } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),
@@ -73,6 +75,9 @@ export function SettingsScreen() {
     pending > 1 ? 's' : ''
   } en attente`;
 
+  const savedCode = useAccessStore(s => s.token);
+  const setAccessCode = useAccessStore(s => s.setToken);
+  const [code, setCode] = useState('');
   const [name, setName] = useState(settings.name);
   const [morning, setMorning] = useState(settings.morning);
   const [evening, setEvening] = useState(settings.evening);
@@ -104,6 +109,26 @@ export function SettingsScreen() {
       res.message,
     );
   };
+
+  const saveCode = async () => {
+    await setAccessCode(code);
+    setCode('');
+    await runSync();
+  };
+
+  const removeCode = () =>
+    Alert.alert(
+      "Retirer le code d'accès ?",
+      'La synchronisation et le coach s’arrêtent. Ton carnet reste sur le téléphone.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Retirer',
+          style: 'destructive',
+          onPress: () => setAccessCode(''),
+        },
+      ],
+    );
 
   const saveBackup = async () => {
     const status = await saveBackupFile();
@@ -257,6 +282,33 @@ export function SettingsScreen() {
               title="Synchroniser maintenant"
               onPress={runSync}
               disabled={isSyncing}
+            />
+            {savedCode ? (
+              <Button
+                title="Retirer le code d'accès"
+                variant="ghost"
+                onPress={removeCode}
+              />
+            ) : null}
+          </>
+        ) : env.hasSyncUrl ? (
+          <>
+            <Text style={styles.muted}>
+              Saisis une fois le code d'accès de ta feuille. Il est gardé dans
+              le coffre sécurisé du téléphone, jamais dans une sauvegarde.
+            </Text>
+            <Input
+              label="Code d'accès"
+              value={code}
+              onChangeText={setCode}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Button
+              title="Enregistrer le code"
+              onPress={saveCode}
+              disabled={code.trim().length === 0}
             />
           </>
         ) : (

@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import {
   COACH_SUGGESTIONS,
   CRISIS_NOTICE,
@@ -81,6 +81,7 @@ export function CoachClearButton() {
 }
 
 export function CoachScreen() {
+  const env = useEnv();
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),

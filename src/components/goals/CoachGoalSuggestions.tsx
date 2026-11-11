@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { IconButton } from '@/components/ui/IconButton';
-import { env } from '@/config/env';
+import { useEnv } from '@/hooks/useEnv';
 import { ARCHETYPES } from '@/content/archetypes';
 import { coachPrivacyNote } from '@/content/coach';
 import {
@@ -26,6 +26,7 @@ export function CoachGoalSuggestions({
   periodLabel: string;
   existing: string[];
 }) {
+  const env = useEnv();
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),

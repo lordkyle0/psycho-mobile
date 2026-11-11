@@ -44,6 +44,12 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
   quotidiens AlarmManager, conservés après redémarrage ; un appui ouvre le programme (matin) ou le bilan (soir).
 - **Coach** : bouton flottant sur les onglets, qui bat pendant que le coach réfléchit et porte un badge de messages non
   lus ; retour optionnel après le bilan du soir ; conversation à la voix avec les services gratuits d'Android.
+- **Verrou** : Réglages › Confidentialité demande l'empreinte ou le code du téléphone à l'ouverture et après
+  30 secondes en arrière-plan. Si le téléphone n'a plus de verrouillage d'écran, le verrou se désactive.
+- **Sauvegarde** : Réglages › Sauvegarde enregistre un fichier JSON (carnet, objectifs, conversation du coach,
+  programmes, bibliothèque ajoutée) là où tu le choisis, et le restaure par fusion : la version la plus récente de
+  chaque ligne gagne, rien n'est effacé. L'écran d'accueil propose aussi « J'ai déjà une sauvegarde ». Le fichier
+  n'est pas chiffré.
 - **Hors ligne d'abord** : chaque écriture est enregistrée immédiatement sur le téléphone (AsyncStorage).
 - **Synchronisation Google Sheets** bidirectionnelle : au retour de la connexion, au retour au premier plan, 5 s après
   chaque modification, et par bouton ; fusion « dernier écrit gagne », suppressions propagées.
@@ -92,8 +98,10 @@ Vérifications : `npm run check` (ESLint + TypeScript) et `npm test` (Jest) — 
    **Réglages › Synchronisation** indique alors « Feuille configurée » et propose « Synchroniser maintenant ». Si l'URL
    change, l'app renvoie et récupère tout depuis le début avec la nouvelle feuille.
 
-> Les valeurs du `.env` sont intégrées au bundle JavaScript de l'APK : toute personne disposant de l'APK peut les
-> extraire. Ne distribuez pas un APK construit avec votre jeton personnel.
+> **Le jeton n'est pas dans l'APK de production.** `PSYCHO_SHEETS_SYNC_TOKEN` ne sert qu'en développement (build de
+> debug). Dans un APK de production, **Réglages › Synchronisation** demande une fois le « code d'accès » (la valeur de
+> `SYNC_TOKEN`) et le garde dans le Keystore Android (`react-native-keychain`). Il n'entre jamais dans le fichier de
+> sauvegarde. L'URL du script reste compilée dans l'APK : seule, elle ne donne accès à rien.
 
 Le script crée une feuille par table :
 
@@ -142,12 +150,13 @@ coach et dans Réglages. Le script n'écrit rien dans la feuille ni dans ses jou
 
 - **Gemini** : utilisez une clé d'un projet avec facturation active. Sur l'offre gratuite, Google peut relire le contenu
   et s'en servir pour améliorer ses produits, et ses conditions demandent de ne pas y envoyer de données personnelles.
-- **Jeton** : `SYNC_TOKEN` reste lisible dans l'APK. Quelqu'un qui l'extrait peut accéder à la feuille et consommer votre
-  crédit, mais pas lire vos clés. Plafonnez vos dépenses dans chaque console.
+- **Jeton** : `SYNC_TOKEN` n'est plus dans l'APK de production, seulement dans le Keystore du téléphone après saisie.
+  Un build de debug le contient toujours : ne le distribuez pas. Plafonnez vos dépenses dans chaque console.
 - **Refus de sécurité** : si Claude refuse une demande, elle n'est pas renvoyée à un autre service.
 
 Les conversations restent sur le téléphone sous `@psycho/coach` (1 000 derniers messages), hors de la synchronisation
-Google Sheets. Comme `allowBackup` est désactivé, elles disparaissent si l'app est désinstallée ou le téléphone perdu.
+Google Sheets. Comme `allowBackup` est désactivé, elles disparaissent si l'app est désinstallée ou le téléphone perdu,
+sauf si tu as enregistré une sauvegarde (Réglages › Sauvegarde).
 
 **Retour après le bilan** : à la validation du bilan du soir, le coach prépare un retour en arrière-plan, une fois par
 bilan et seulement pour le jour même. Le bouton 💬 bat pendant ce temps, puis affiche un badge. Le bilan part donc sans
