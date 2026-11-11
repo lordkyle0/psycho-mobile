@@ -62,7 +62,6 @@ export function LineChart({ model, color, height = 160 }: Props) {
                 styles.area,
                 {
                   left: point.x - 6,
-                  bottom: 0,
                   height: barH,
                   backgroundColor: accent,
                 },
@@ -141,6 +140,7 @@ function createStyles(typography: ReturnType<typeof useTheme>['typography']) {
     },
     area: {
       position: 'absolute',
+      bottom: 0,
       width: 12,
       opacity: 0.12,
       borderTopLeftRadius: radii.sm,

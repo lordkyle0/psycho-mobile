@@ -3,6 +3,7 @@ import {
   addDays,
   nowIso,
   parseDayKey,
+  PERIOD_LABELS,
   periodKey as currentPeriodKey,
   toDayKey,
   type Period,
@@ -383,6 +384,106 @@ export function saveReview(
     period_key: periodKey,
     ...values,
   });
+}
+
+// ---------- Recherche ----------
+
+export type SearchHit = {
+  key: string;
+  kind: 'checkin' | 'goal' | 'review';
+  /** Champ ou horizon où le texte a été trouvé : « Notes », « Objectif · Semaine »… */
+  label: string;
+  excerpt: string;
+  /** Jour du bilan, pour l'ouvrir. */
+  date?: string;
+  goalId?: string;
+  /** Clé de période d'un objectif ou d'une note de période. */
+  periodKey?: string;
+};
+
+const MIN_QUERY_LENGTH = 2;
+const EXCERPT_AROUND = 45;
+
+const CHECKIN_TEXT_FIELDS = [
+  ['intention', 'Intention'],
+  ['gratitude', 'Gratitude'],
+  ['wins', 'Victoires'],
+  ['lessons', 'Leçons'],
+  ['notes', 'Notes'],
+] as const;
+
+/** Sans accents ni majuscules, à longueur égale : les positions restent celles du texte d'origine. */
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function excerptAround(text: string, query: string): string | null {
+  const clean = text.replace(/\s+/g, ' ').trim().normalize('NFC');
+  const at = fold(clean).indexOf(query);
+  if (at < 0) return null;
+  // Le texte plié garde un caractère par lettre accentuée : la position vaut pour le texte d'origine.
+  const start = Math.max(0, at - EXCERPT_AROUND);
+  const end = Math.min(clean.length, at + query.length + EXCERPT_AROUND);
+  return `${start > 0 ? '…' : ''}${clean.slice(start, end)}${
+    end < clean.length ? '…' : ''
+  }`;
+}
+
+/** Cherche un mot dans les bilans, les objectifs et les notes de période : objectifs, puis bilans récents. */
+export function searchJournal(text: string, limit = 40): SearchHit[] {
+  const query = fold(text.trim());
+  if (query.length < MIN_QUERY_LENGTH) return [];
+  const hits: SearchHit[] = [];
+
+  const goals = listRows<Goal>('goals').sort((a, b) =>
+    b.period_key.localeCompare(a.period_key),
+  );
+  for (const goal of goals) {
+    const excerpt =
+      excerptAround(goal.title, query) ??
+      excerptAround(goal.notes ?? '', query);
+    if (!excerpt) continue;
+    hits.push({
+      key: `goal:${goal.id}`,
+      kind: 'goal',
+      label: `Objectif · ${PERIOD_LABELS[goal.period]}`,
+      excerpt,
+      goalId: goal.id,
+      periodKey: goal.period_key,
+    });
+  }
+
+  const checkins = listRows<Checkin>('checkins').sort((a, b) =>
+    b.date.localeCompare(a.date),
+  );
+  for (const checkin of checkins) {
+    for (const [field, label] of CHECKIN_TEXT_FIELDS) {
+      const excerpt = excerptAround(checkin[field] ?? '', query);
+      if (!excerpt) continue;
+      hits.push({
+        key: `checkin:${checkin.date}:${field}`,
+        kind: 'checkin',
+        label,
+        excerpt,
+        date: checkin.date,
+      });
+    }
+  }
+
+  const reviews = listRows<Review & { period: Period; period_key: string }>(
+    'reviews',
+  ).sort((a, b) => b.period_key.localeCompare(a.period_key));
+  for (const review of reviews) {
+    const excerpt = excerptAround(review.note ?? '', query);
+    if (!excerpt) continue;
+    hits.push({
+      key: `review:${review.period}:${review.period_key}`,
+      kind: 'review',
+      label: `Notes de période · ${PERIOD_LABELS[review.period]}`,
+      excerpt,
+      periodKey: review.period_key,
+    });
+  }
+  return hits.slice(0, limit);
 }
 
 // ---------- Régularité ----------

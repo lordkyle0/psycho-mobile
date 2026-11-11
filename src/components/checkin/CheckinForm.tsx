@@ -5,7 +5,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Button } from '@/components/ui/Button';
 import { CheckinSummary } from '@/components/checkin/CheckinSummary';
@@ -15,7 +22,13 @@ import { Input } from '@/components/ui/Input';
 import { Scale } from '@/components/ui/Scale';
 import { env } from '@/config/env';
 import { archetypesForProfile, type ArchetypeKey } from '@/content/archetypes';
-import { CRISIS_NOTICE, needsCrisisNotice } from '@/content/coach';
+import {
+  CRISIS_NOTICE,
+  helpCallLabel,
+  helpLine,
+  needsCrisisNotice,
+  telUrl,
+} from '@/content/coach';
 import {
   getArchetypeScores,
   getCheckin,
@@ -150,13 +163,27 @@ function Form({ date }: { date: string }) {
       : coachPlans
       ? 'Le coach prépare ton programme de demain.'
       : '';
+    const { helpName, helpPhone } = useSettingsStore.getState();
+    const helpUrl = crisis ? telUrl(helpPhone) : null;
+    const help = helpLine(helpName, helpPhone);
     Alert.alert(
       'Bilan enregistré',
       crisis
-        ? CRISIS_NOTICE
+        ? [CRISIS_NOTICE, ...(help ? [help] : [])].join('\n\n')
         : coachWork
         ? `${closing}\n\n${coachWork}`
         : closing,
+      helpUrl
+        ? [
+            { text: 'Fermer', style: 'cancel' },
+            {
+              text: helpCallLabel(helpName, helpPhone),
+              onPress: () => {
+                Linking.openURL(helpUrl).catch(() => undefined);
+              },
+            },
+          ]
+        : undefined,
     );
   };
 

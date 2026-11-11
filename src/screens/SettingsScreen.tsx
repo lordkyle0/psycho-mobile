@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { HelpCallButton } from '@/components/coach/HelpCallButton';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -18,6 +19,7 @@ import { TimeStepper } from '@/components/ui/TimeStepper';
 import { useEnv } from '@/hooks/useEnv';
 import {
   bilanReactionNote,
+  HELP_PRESETS,
   coachPrivacyNote,
   LIBRARY_NOTE,
   MEMORY_NOTE,
@@ -83,6 +85,8 @@ export function SettingsScreen() {
   const savedCode = useAccessStore(s => s.token);
   const setAccessCode = useAccessStore(s => s.setToken);
   const [code, setCode] = useState('');
+  const [helpName, setHelpName] = useState(settings.helpName);
+  const [helpPhone, setHelpPhone] = useState(settings.helpPhone);
   const [name, setName] = useState(settings.name);
   const [morning, setMorning] = useState(settings.morning);
   const [evening, setEvening] = useState(settings.evening);
@@ -427,6 +431,47 @@ export function SettingsScreen() {
         ) : (
           <Text style={styles.muted}>{UNAVAILABLE}</Text>
         )}
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.h3}>En cas de détresse</Text>
+        <Text style={styles.muted}>
+          Choisis une personne de confiance ou un service d'écoute. Un bouton
+          pour l'appeler apparaît sous le message d'aide du coach et du bilan.
+        </Text>
+        <Input
+          label="Personne ou service"
+          placeholder="Ex. ma sœur, mon médecin"
+          value={helpName}
+          onChangeText={setHelpName}
+          onBlur={() => settings.update({ helpName: helpName.trim() })}
+        />
+        <Input
+          label="Numéro"
+          value={helpPhone}
+          onChangeText={setHelpPhone}
+          onBlur={() => settings.update({ helpPhone: helpPhone.trim() })}
+          keyboardType="phone-pad"
+        />
+        <Text style={styles.label}>Services d'écoute</Text>
+        <View style={styles.wrapRow}>
+          {HELP_PRESETS.map(preset => (
+            <Chip
+              key={preset.phone}
+              label={preset.label}
+              selected={settings.helpPhone === preset.phone}
+              onPress={() => {
+                setHelpName(preset.name);
+                setHelpPhone(preset.phone);
+                settings.update({
+                  helpName: preset.name,
+                  helpPhone: preset.phone,
+                });
+              }}
+            />
+          ))}
+        </View>
+        <HelpCallButton />
       </Card>
 
       <Text style={[styles.muted, styles.center]}>

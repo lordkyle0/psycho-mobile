@@ -8,7 +8,7 @@ import { ProgressBarsChart } from '@/components/charts/ProgressBarsChart';
 import { SplitChart } from '@/components/charts/SplitChart';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
-import type { ChartModel } from '@/utils/stats';
+import { describeChart, type ChartModel } from '@/utils/stats';
 
 type Props = {
   title: string;
@@ -24,7 +24,15 @@ export function StatsChart({ title, subtitle, model, color, style }: Props) {
   const styles = useMemo(() => createStyles(typography), [typography]);
 
   return (
-    <Card style={[styles.card, style]}>
+    <Card
+      style={[styles.card, style]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={describeChart(
+        subtitle ? `${title}, ${subtitle}` : title,
+        model,
+      )}
+    >
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? (

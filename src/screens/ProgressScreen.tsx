@@ -5,6 +5,7 @@ import { RingChart, StatsChart } from '@/components/charts';
 import { Screen } from '@/components/layout/Screen';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
+import { Input } from '@/components/ui/Input';
 import { archetypesForProfile } from '@/content/archetypes';
 import { useDbQuery } from '@/hooks/useDb';
 import {
@@ -13,6 +14,7 @@ import {
   listCheckins,
   mean,
   programCompletion,
+  searchJournal,
 } from '@/services/journal.service';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
@@ -46,6 +48,9 @@ export function ProgressScreen() {
   const navigation = useNavigation();
   const profile = useSettingsStore(s => s.profile) ?? 'integral';
   const [range, setRange] = useState(30);
+  const [query, setQuery] = useState('');
+  const hits = useDbQuery(() => searchJournal(query), [query]);
+  const searching = query.trim().length >= 2;
   const today = toDayKey();
   const from = toDayKey(addDays(parseDayKey(today), -(range - 1)));
 
@@ -211,10 +216,50 @@ export function ProgressScreen() {
 
       <Card style={styles.card}>
         <Text style={styles.h3}>Historique</Text>
-        {data.checkins.length === 0 ? (
+        <Input
+          placeholder="Rechercher dans tout le carnet (mot, #étiquette)…"
+          value={query}
+          onChangeText={setQuery}
+          autoCapitalize="none"
+          returnKeyType="search"
+        />
+        {searching && hits.length === 0 ? (
+          <Text style={styles.muted}>Rien trouvé pour « {query.trim()} ».</Text>
+        ) : null}
+        {searching
+          ? hits.map(hit => (
+              <Pressable
+                key={hit.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${hit.label} : ${hit.excerpt}`}
+                disabled={hit.kind === 'review'}
+                onPress={() => {
+                  if (hit.date) {
+                    navigation.navigate('DayCheckin', { date: hit.date });
+                  } else if (hit.goalId) {
+                    navigation.navigate('GoalDetail', { goalId: hit.goalId });
+                  }
+                }}
+                style={styles.historyRow}
+              >
+                <View style={styles.between}>
+                  <Text style={styles.label}>{hit.label}</Text>
+                  <Text style={styles.caption}>
+                    {hit.date
+                      ? formatShortDate(parseDayKey(hit.date))
+                      : hit.periodKey}
+                  </Text>
+                </View>
+                <Text style={styles.muted} numberOfLines={3}>
+                  {hit.excerpt}
+                </Text>
+              </Pressable>
+            ))
+          : null}
+        {!searching && data.checkins.length === 0 ? (
           <Text style={styles.muted}>Aucun bilan sur cette période.</Text>
         ) : null}
-        {data.checkins.map(c => (
+        {(searching ? [] : data.checkins).map(c => (
           <Pressable
             key={c.date}
             accessibilityRole="button"

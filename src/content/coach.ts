@@ -7,6 +7,36 @@ export const COACH_SUGGESTIONS = [
 export const CRISIS_NOTICE =
   "Ce que tu traverses compte. Si tu penses à te faire du mal, ne reste pas sans personne : appelle maintenant quelqu'un de confiance ou les urgences de ton pays. Un médecin ou un psychologue peut t'aider.";
 
+/** Numéros d'écoute proposés dans Réglages ; la personne peut saisir n'importe quel autre contact. */
+export const HELP_PRESETS = [
+  { label: 'France · 3114', name: 'le 3114', phone: '3114' },
+  {
+    label: 'Belgique · 0800 32 123',
+    name: 'le Centre de prévention du suicide',
+    phone: '0800 32 123',
+  },
+  { label: 'Suisse · 143', name: 'La Main Tendue', phone: '143' },
+  { label: 'Canada · 988', name: 'le 988', phone: '988' },
+];
+
+/** Adresse d'appel : chiffres et « + » seulement. null si le numéro est vide ou illisible. */
+export function telUrl(phone: string): string | null {
+  const digits = phone.replace(/[^\d+]/g, '');
+  return /\d{2,}/.test(digits) ? `tel:${digits}` : null;
+}
+
+export function helpCallLabel(name: string, phone: string): string {
+  return `📞 Appeler ${name.trim() || `le ${phone.trim()}`}`;
+}
+
+/** Phrase ajoutée au message d'aide quand un contact est renseigné. */
+export function helpLine(name: string, phone: string): string | null {
+  if (!telUrl(phone)) return null;
+  return `Tu peux appeler ${
+    name.trim() || 'ton contact d’aide'
+  } au ${phone.trim()}.`;
+}
+
 export const COACH_UNAVAILABLE =
   'Le coach n’est pas disponible pour le moment. Réessaie plus tard.';
 

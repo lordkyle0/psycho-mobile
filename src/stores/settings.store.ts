@@ -17,6 +17,9 @@ export type AppSettings = {
   evening: ReminderTime;
   /** Pas de rappel pour un bilan déjà validé, et un rattrapage quand une série risque de s'arrêter. */
   smartReminders: boolean;
+  /** Personne ou service à appeler en cas de détresse, proposé sous le message d'aide. */
+  helpName: string;
+  helpPhone: string;
   /** Le coach prépare un retour quand le bilan du soir est validé. */
   coachAfterBilan: boolean;
   /** Le coach garde quelques notes d'une conversation à l'autre, sur le téléphone. */
@@ -40,6 +43,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   morning: { enabled: true, hour: 7, minute: 0 },
   evening: { enabled: true, hour: 21, minute: 30 },
   smartReminders: true,
+  helpName: '',
+  helpPhone: '',
   coachAfterBilan: true,
   coachMemory: true,
   coachPlansTomorrow: true,

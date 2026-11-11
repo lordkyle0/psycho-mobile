@@ -54,6 +54,23 @@ export type ChartModel =
   | ProgressChartModel
   | SplitDonutModel;
 
+const spoken = (value: number) =>
+  Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ',');
+
+/** Équivalent texte d'un graphique, lu par le lecteur d'écran à la place du dessin. */
+export function describeChart(title: string, model: ChartModel): string {
+  if (model.type === 'ring') {
+    return `${title}. ${spoken(model.value)} sur ${spoken(model.max)}${
+      model.label ? ` ${model.label}` : ''
+    }.`;
+  }
+  const items = model.type === 'split' ? model.segments : model.points;
+  if (items.length === 0) return `${title}. Aucune donnée.`;
+  return `${title}. ${items
+    .map(item => `${item.label} : ${spoken(item.value)}`)
+    .join(', ')}.`;
+}
+
 // ---------- Constructeurs Psycho ----------
 
 const WEEKDAY_INITIALS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];

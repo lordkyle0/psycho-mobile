@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { HelpCallButton } from '@/components/coach/HelpCallButton';
 import { ListenButton } from '@/components/coach/ListenButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -157,6 +158,7 @@ export function CoachScreen() {
       {item.crisis ? (
         <Card style={styles.crisisCard}>
           <Text style={styles.label}>{CRISIS_NOTICE}</Text>
+          <HelpCallButton />
         </Card>
       ) : null}
     </View>
@@ -283,7 +285,11 @@ function createStyles(
       borderLeftWidth: 4,
       borderLeftColor: colors.primary,
     },
-    crisisCard: { borderLeftWidth: 4, borderLeftColor: colors.danger },
+    crisisCard: {
+      borderLeftWidth: 4,
+      borderLeftColor: colors.danger,
+      gap: spacing.md,
+    },
     empty: { gap: spacing.md },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     status: {

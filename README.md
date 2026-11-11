@@ -43,6 +43,12 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
   - barres des pratiques des 7 derniers jours ;
   - taux d'objectifs atteints par horizon ;
   - historique jour par jour, éditable.
+- **Recherche** : dans Progrès › Historique, un champ cherche un mot dans tous les bilans, objectifs et notes de
+  période, sans tenir compte des accents. Un `#mot` écrit dans une note sert d'étiquette.
+- **Contact d'aide** : Réglages › En cas de détresse garde une personne ou un service à appeler ; un bouton d'appel
+  apparaît alors sous le message d'aide du coach et du bilan. Les numéros proposés (3114, 0800 32 123, 143, 988) sont à
+  vérifier pour ton pays.
+- **Lecteur d'écran** : chaque graphique porte un équivalent texte de ses valeurs.
 - **Fiche archétype** : courbes plénitude / ombre sur 30 jours, forme mature, ombres, exercices.
 - **Rappels natifs** matin et soir via `react-native-notify-kit` (successeur maintenu de Notifee) : déclencheurs
   quotidiens AlarmManager, conservés après redémarrage ; un appui ouvre le programme (matin) ou le bilan (soir).
