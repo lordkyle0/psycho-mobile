@@ -23,6 +23,8 @@ Write-Host "Installation sur : $($online -join ', ')" -ForegroundColor Green
 Write-Host ""
 
 & "$PSScriptRoot\adb-reverse.ps1" -Port 8081
+# Serveur du coach (LM Studio) sur le PC.
+& "$PSScriptRoot\adb-reverse.ps1" -Port 1234
 
 $reactNativeCli = Join-Path $projectRoot "node_modules\.bin\react-native.cmd"
 if (-not (Test-Path $reactNativeCli)) {

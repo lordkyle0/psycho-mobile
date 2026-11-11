@@ -140,12 +140,22 @@ export function ProgressScreen() {
         model={buildArchetypeProgress(archetypes, data.archetypes, 'plenitude')}
       />
       <StatsChart
-        title="🌑 Ombre des archétypes"
+        title="🌑 Ombre par excès"
         subtitle={`Moyenne /5 sur ${range} jours — plus c'est bas, mieux c'est`}
         model={buildArchetypeProgress(
           archetypes,
           data.archetypes,
-          'shadow',
+          'shadow_active',
+          colors.mutedForeground,
+        )}
+      />
+      <StatsChart
+        title="🌑 Ombre par manque"
+        subtitle={`Moyenne /5 sur ${range} jours — plus c'est bas, mieux c'est`}
+        model={buildArchetypeProgress(
+          archetypes,
+          data.archetypes,
+          'shadow_passive',
           colors.mutedForeground,
         )}
       />

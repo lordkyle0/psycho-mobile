@@ -89,7 +89,15 @@ describe('graphiques', () => {
     const archetypes = archetypesForProfile('masculin');
     const model = buildArchetypeProgress(
       archetypes,
-      [{ archetype: 'roi', plenitude: 4, shadow: 1, days: 3 }],
+      [
+        {
+          archetype: 'roi',
+          plenitude: 4,
+          shadow_active: 1,
+          shadow_passive: 2,
+          days: 3,
+        },
+      ],
       'plenitude',
     );
     expect(model.points).toHaveLength(4);
@@ -98,6 +106,33 @@ describe('graphiques', () => {
       color: archetypes[0].color,
     });
     expect(model.points[1].value).toBe(0);
+  });
+
+  it("distingue l'ombre par excès de l'ombre par manque", () => {
+    const archetypes = archetypesForProfile('masculin');
+    const averages = [
+      {
+        archetype: 'roi' as const,
+        plenitude: 4,
+        shadow_active: 1,
+        shadow_passive: 2,
+        days: 3,
+      },
+    ];
+    const excess = buildArchetypeProgress(
+      archetypes,
+      averages,
+      'shadow_active',
+      '#111111',
+    );
+    const lack = buildArchetypeProgress(
+      archetypes,
+      averages,
+      'shadow_passive',
+      '#111111',
+    );
+    expect(excess.points[0]).toMatchObject({ value: 1, color: '#111111' });
+    expect(lack.points[0]).toMatchObject({ value: 2, color: '#111111' });
   });
 
   it('répartit les objectifs par statut et calcule la progression moyenne', () => {

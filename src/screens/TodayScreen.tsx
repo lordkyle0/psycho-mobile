@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { BarChart, RingChart } from '@/components/charts';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { env } from '@/config/env';
 import { buildProgram, MOMENT_LABELS, type Moment } from '@/content/program';
 import { useDbQuery } from '@/hooks/useDb';
 import {
@@ -18,6 +19,8 @@ import {
   updateGoal,
   type Goal,
 } from '@/services/journal.service';
+import { useLibraryStore } from '@/stores/library.store';
+import { usePlanStore } from '@/stores/plan.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { radii, spacing } from '@/theme';
@@ -36,6 +39,12 @@ export function TodayScreen() {
   const name = useSettingsStore(s => s.name);
   const profile = useSettingsStore(s => s.profile) ?? 'integral';
   const today = toDayKey();
+  const plan = usePlanStore(s => s.plans[today]);
+  const shown = usePlanStore(s => s.shown);
+  const markShown = usePlanStore(s => s.markShown);
+  // Le choix du jour n'est mémorisé qu'une fois l'historique et la bibliothèque chargés.
+  const historyReady = usePlanStore(s => s.isHydrated);
+  const libraryReady = useLibraryStore(s => s.isHydrated);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const data = useDbQuery(
@@ -51,9 +60,26 @@ export function TodayScreen() {
   );
 
   const program = useMemo(
-    () => buildProgram(today, profile, data.recent),
-    [today, profile, data.recent],
+    () => buildProgram(today, profile, data.recent, plan, shown),
+    // libraryReady : la bibliothèque enrichie vient d'être chargée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [today, profile, data.recent, plan, shown, libraryReady],
   );
+
+  useEffect(() => {
+    if (!historyReady || !libraryReady) return;
+    const kept = shown[today];
+    if (
+      kept?.verseId === program.verse.id &&
+      kept?.philoId === program.philosophy.id
+    ) {
+      return;
+    }
+    markShown(today, {
+      verseId: program.verse.id,
+      philoId: program.philosophy.id,
+    });
+  }, [historyReady, libraryReady, shown, today, program, markShown]);
   const total = program.items.length;
   const doneCount = program.items.filter(i => data.log[i.id]).length;
   const { focus } = program;
@@ -231,6 +257,13 @@ export function TodayScreen() {
         }
         onPress={() => navigation.navigate('Main', { screen: 'Checkin' })}
       />
+      {env.isCoachConfigured ? (
+        <Button
+          title="Parler au coach"
+          variant="outline"
+          onPress={() => navigation.navigate('Coach')}
+        />
+      ) : null}
     </Screen>
   );
 }

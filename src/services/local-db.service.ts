@@ -26,7 +26,10 @@ export const SYNC_TABLES = {
     date: 'text',
     archetype: 'text',
     plenitude: 'int',
+    // Ancienne note unique, conservée pour l'historique : elle n'est plus saisie.
     shadow: 'int',
+    shadow_active: 'int',
+    shadow_passive: 'int',
     note: 'text',
   },
   program_log: {

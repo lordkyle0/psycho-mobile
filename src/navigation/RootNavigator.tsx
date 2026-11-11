@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ArchetypeScreen } from '@/screens/ArchetypeScreen';
+import { CoachClearButton, CoachScreen } from '@/screens/CoachScreen';
 import { DayCheckinScreen } from '@/screens/DayCheckinScreen';
 import { GoalDetailScreen } from '@/screens/GoalDetailScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
@@ -52,6 +53,11 @@ export function RootNavigator() {
                 parseDayKey(route.params.date),
               )}`,
             })}
+          />
+          <Stack.Screen
+            name="Coach"
+            component={CoachScreen}
+            options={{ title: 'Coach', headerRight: CoachClearButton }}
           />
         </>
       ) : (

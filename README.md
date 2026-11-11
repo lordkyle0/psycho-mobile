@@ -42,6 +42,8 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
 - **Fiche archétype** : courbes plénitude / ombre sur 30 jours, forme mature, ombres, exercices.
 - **Rappels natifs** matin et soir via `react-native-notify-kit` (successeur maintenu de Notifee) : déclencheurs
   quotidiens AlarmManager, conservés après redémarrage ; un appui ouvre le programme (matin) ou le bilan (soir).
+- **Coach** : bouton flottant sur les onglets, qui bat pendant que le coach réfléchit et porte un badge de messages non
+  lus ; retour optionnel après le bilan du soir ; conversation à la voix avec les services gratuits d'Android.
 - **Hors ligne d'abord** : chaque écriture est enregistrée immédiatement sur le téléphone (AsyncStorage).
 - **Synchronisation Google Sheets** bidirectionnelle : au retour de la connexion, au retour au premier plan, 5 s après
   chaque modification, et par bouton ; fusion « dernier écrit gagne », suppressions propagées.
@@ -51,7 +53,7 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
 ```powershell
 npm install
 copy .env.example .env      # puis renseigner la feuille Google (voir ci-dessous)
-npm start                   # Metro
+npm start                   # arrête tous les Metro en cours, puis lance le nouveau
 npm run android             # build + installation (scripts/run-android.ps1)
 ```
 
@@ -106,6 +108,112 @@ Le script crée une feuille par table :
 Chaque ligne porte `updated_at`, `deleted` (suppression logique) et `_synced_at` (heure serveur, pour ne renvoyer que les
 nouveautés). Les cellules sont au format texte pour que Google Sheets ne transforme pas les dates ; vous pouvez ajouter
 vos propres onglets d'analyse (tableaux croisés, graphiques) qui lisent ces feuilles.
+
+## Coach
+
+Le coach répond à partir des bilans, des archétypes et des objectifs. Il passe par le **script Google**, qui essaie
+**Claude** puis **Gemini**. En développement seulement, il se rabat sur votre **serveur privé** : son adresse et son
+modèle ne sont pas compilés dans l'APK de production. Sans configuration, le bouton n'apparaît pas.
+
+L'écran n'affiche jamais de détail technique (modèle, adresse, nom de clé, code HTTP) : ces informations restent dans
+les journaux de développement. Seuls les noms d'Anthropic et de Google restent visibles, car l'app doit dire où partent
+les données.
+
+Les clés Claude et Gemini ne sont jamais dans l'app, seulement dans les propriétés du script :
+
+1. Dans **Paramètres du projet › Propriétés du script**, ajoutez `CLAUDE_API_KEY` et `GEMINI_API_KEY`. `GEMINI_MODEL` est
+   facultatif (défaut `gemini-3.6-flash`).
+2. Collez la dernière version de [`Code.gs`](google-apps-script/Code.gs), puis **Déployer › Gérer les déploiements ›
+   Modifier › Nouvelle version**. Google demande d'autoriser les appels externes.
+3. Renseignez `.env`, y compris `PSYCHO_SHEETS_SYNC_TOKEN` (voir Synchronisation Google Sheets) :
+
+   ```dotenv
+   PSYCHO_COACH_VIA_SCRIPT=true
+   PSYCHO_COACH_URL=http://127.0.0.1:1234/v1
+   PSYCHO_COACH_MODEL=google/gemma-4-e4b
+   PSYCHO_COACH_TOKEN=
+   ```
+
+4. Lancez `npm start -- --reset-cache`, puis `npm run android`.
+
+**Avec le script, vos données quittent le téléphone** : un résumé du carnet (notes, humeur, objectifs) et la conversation
+passent par votre script, puis partent chez Anthropic, ou chez Google si Claude échoue. L'app l'indique dans l'écran du
+coach et dans Réglages. Le script n'écrit rien dans la feuille ni dans ses journaux.
+
+- **Gemini** : utilisez une clé d'un projet avec facturation active. Sur l'offre gratuite, Google peut relire le contenu
+  et s'en servir pour améliorer ses produits, et ses conditions demandent de ne pas y envoyer de données personnelles.
+- **Jeton** : `SYNC_TOKEN` reste lisible dans l'APK. Quelqu'un qui l'extrait peut accéder à la feuille et consommer votre
+  crédit, mais pas lire vos clés. Plafonnez vos dépenses dans chaque console.
+- **Refus de sécurité** : si Claude refuse une demande, elle n'est pas renvoyée à un autre service.
+
+Les conversations restent sur le téléphone sous `@psycho/coach` (1 000 derniers messages), hors de la synchronisation
+Google Sheets. Comme `allowBackup` est désactivé, elles disparaissent si l'app est désinstallée ou le téléphone perdu.
+
+**Retour après le bilan** : à la validation du bilan du soir, le coach prépare un retour en arrière-plan, une fois par
+bilan et seulement pour le jour même. Le bouton 💬 bat pendant ce temps, puis affiche un badge. Le bilan part donc sans
+autre geste : l'interrupteur de Réglages coupe ce retour et le texte associé dit où il part.
+
+**Programme de demain** : à la même validation, le coach choisit l'archétype, le verset, la lecture et l'exercice du
+lendemain d'après le carnet (stress, sommeil, humeur, ombres, notes). Il ne choisit que des identifiants de la
+bibliothèque : un identifiant inconnu fait rejeter le choix, et l'app revient au calcul habituel. Hors connexion, la
+demande attend le retour du réseau ; elle est abandonnée une fois le jour passé. Les choix restent sur le téléphone
+(`@psycho/plans`, 30 jours).
+
+**Bibliothèque** : 162 versets Louis Segond 1910 dans [`verses.ts`](src/content/verses.ts), générés depuis
+api.getbible.net (traduction `ls1910`) pour éviter toute citation de mémoire, et 49 lectures dans
+[`philosophy.ts`](src/content/philosophy.ts). Chaque entrée porte des thèmes (paix, courage, colère, repos…) et des
+archétypes. Les citations d'auteurs étrangers sont des formulations françaises usuelles, à vérifier sur une édition de
+référence avant publication.
+
+**Enrichissement en arrière-plan** : une fois par jour avec le réseau (interrupteur dans Réglages), le coach propose
+de nouveaux versets et citations à partir de la seule liste de ce qui existe déjà, sans le carnet. L'app vérifie
+chaque verset en récupérant son texte exact sur api.getbible.net, et garde une citation seulement si Wikiquote la
+contient mot pour mot sur une page de l'auteur. Les ajouts restent sur le téléphone (`@psycho/library`), sans doublon
+d'identifiant ni de texte.
+
+**Sans répétition** : le verset et la lecture montrés chaque jour sont mémorisés (`@psycho/plans`, 400 jours). Un
+élément déjà vu ne revient qu'une fois toute la bibliothèque parcourue, et le choix d'un jour ne change plus, même si
+la bibliothèque grandit. Sans coach ni réseau, le programme habituel s'affiche toujours : il n'est jamais vide.
+
+**Voix** : le bouton 🎤 de l'écran du coach lance une conversation (écoute, réponse lue, nouvelle écoute) et « Écouter »
+lit un message. L'app utilise `SpeechRecognizer` et `TextToSpeech` d'Android, gratuits et sans clé, via le module
+[`CoachVoiceModule.kt`](android/app/src/main/java/com/psychomobile/CoachVoiceModule.kt). Un changement de ce module
+demande un nouveau `npm run android`. Après une modification de `src/specs`, supprimez d'abord `android/app/.cxx` : sinon
+le build réussit, mais le module reste absent et les boutons de voix n'apparaissent pas.
+
+- La reconnaissance sur le téléphone est utilisée quand Android la propose. Si elle manque, ne répond pas en 4 s ou n'a
+  pas le français, l'app le dit et le prochain appui sur 🎤 passe par le service vocal du téléphone, qui peut envoyer
+  l'audio à ses serveurs. L'app l'indique dans Réglages, sur l'écran du coach et pendant l'écoute.
+- La lecture n'utilise qu'une voix française installée sur le téléphone, jamais une voix réseau. Sans elle, l'app demande
+  de l'installer dans les réglages de synthèse vocale d'Android.
+- Le silence termine la conversation. En mode local, le français peut devoir être téléchargé une première fois.
+
+Sans `PSYCHO_COACH_VIA_SCRIPT=true`, le coach reste entièrement sur votre serveur : si celui-ci est éteint, il l'indique
+et rien ne part ailleurs.
+
+Démarrage avec [LM Studio](https://lmstudio.ai), une fois le modèle téléchargé :
+
+```powershell
+lms server start
+npm run android   # relaie aussi le port 1234 du PC vers le téléphone ou l'émulateur (adb reverse)
+```
+
+Le modèle se charge à la première question. Comptez 20 à 60 secondes par réponse avec 8 Go de VRAM.
+
+**Ce que garantit l'app** : `PSYCHO_COACH_URL` doit être une adresse privée (`127.x`, `10.x`, `172.16-31.x`, `192.168.x`,
+`100.64-127.x` ou `*.ts.net`), sinon ce serveur est ignoré (`src/utils/private-url.ts`).
+
+**Ce qu'elle ne peut pas garantir** : ce que fait le serveur derrière cette adresse. Un serveur configuré avec un
+fournisseur cloud y enverrait vos données.
+
+**Hors du PC** : `adb reverse` ne fonctionne qu'en USB. En développement, installez
+[Tailscale](https://tailscale.com) sur le PC et le téléphone, puis exposez le serveur en HTTPS sur votre réseau privé
+avec `tailscale serve`. N'utilisez pas `tailscale funnel`, qui le publierait sur Internet.
+
+> **OpenClaw et Hermes Agent** sont compatibles (API OpenAI), mais déconseillés ici : ce sont des agents, pas des
+> modèles. Ils ne rendent rien privé par eux-mêmes, et leur clé donne un accès opérateur à la machine (terminal compris
+> pour Hermes). Cette clé serait extractible de l'APK. Un serveur de modèle comme LM Studio ou Ollama n'expose que le
+> modèle.
 
 ## Architecture
 

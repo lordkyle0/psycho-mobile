@@ -151,11 +151,11 @@ export function buildRing(
   return { type: 'ring', value, max, subtitle, label };
 }
 
-/** Plénitude (ou ombre) moyenne par archétype, aux couleurs de chaque archétype. */
+/** Plénitude (ou ombre par excès ou par manque) moyenne par archétype, aux couleurs de chaque archétype. */
 export function buildArchetypeProgress(
   archetypes: Archetype[],
   averages: ArchetypeAverage[],
-  field: 'plenitude' | 'shadow',
+  field: 'plenitude' | 'shadow_active' | 'shadow_passive',
   shadowColor?: string,
 ): ProgressChartModel {
   const byKey = new Map(averages.map(a => [a.archetype, a]));
@@ -165,7 +165,7 @@ export function buildArchetypeProgress(
     points: archetypes.map(a => ({
       label: `${a.emoji} ${a.name}`,
       value: byKey.get(a.key)?.[field] ?? 0,
-      color: field === 'shadow' ? shadowColor : a.color,
+      color: field === 'plenitude' ? a.color : shadowColor,
     })),
   };
 }

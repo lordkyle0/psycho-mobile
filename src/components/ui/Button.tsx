@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@/theme/ThemeContext';
 import { radii, spacing } from '@/theme';
+import { showHint } from '@/utils/hint';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
@@ -46,6 +47,8 @@ export function Button({
         isDisabled && styles.disabled,
         style,
       ]}
+      delayLongPress={350}
+      onLongPress={() => showHint(props.accessibilityLabel ?? title)}
       {...props}
     >
       {loading ? (

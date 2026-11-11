@@ -6,6 +6,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
+import { DayNav } from '@/components/checkin/DayNav';
 import { ProgressScreen } from '@/screens/ProgressScreen';
 import { TodayScreen } from '@/screens/TodayScreen';
 import { saveArchetypeScore, saveCheckin } from '@/services/journal.service';
@@ -49,6 +50,44 @@ test("l'application démarre", async () => {
   await ReactTestRenderer.act(async () => renderer.unmount());
 });
 
+describe('navigation entre les bilans', () => {
+  const today = toDayKey();
+  const yesterday = toDayKey(addDays(new Date(), -1));
+  const button = (
+    renderer: ReactTestRenderer.ReactTestRenderer,
+    accessibilityLabel: string,
+  ) =>
+    renderer.root.find(
+      n =>
+        n.props.accessibilityLabel === accessibilityLabel &&
+        typeof n.props.onPress === 'function',
+    );
+
+  test("recule d'un jour et bloque après aujourd'hui", async () => {
+    const onChange = jest.fn();
+    const renderer = await render(
+      <ThemeProvider>
+        <DayNav date={today} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    expect(button(renderer, 'Jour suivant').props.disabled).toBe(true);
+    button(renderer, 'Jour précédent').props.onPress();
+    expect(onChange).toHaveBeenCalledWith(yesterday);
+  });
+
+  test("avance depuis un jour passé et propose de revenir à aujourd'hui", async () => {
+    const onChange = jest.fn();
+    const renderer = await render(
+      <ThemeProvider>
+        <DayNav date={yesterday} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    expect(allText(renderer)).toContain("Revenir à aujourd'hui");
+    button(renderer, 'Jour suivant').props.onPress();
+    expect(onChange).toHaveBeenCalledWith(today);
+  });
+});
+
 describe('écrans avec graphiques', () => {
   beforeAll(async () => {
     await hydrateDb();
@@ -64,7 +103,11 @@ describe('écrans avec graphiques', () => {
         sleep_hours: 7,
         evening_done: 1,
       });
-      await saveArchetypeScore(day, 'roi', { plenitude: 4, shadow: 2 });
+      await saveArchetypeScore(day, 'roi', {
+        plenitude: 4,
+        shadow_active: 2,
+        shadow_passive: 3,
+      });
     }
   });
 
@@ -77,6 +120,8 @@ describe('écrans avec graphiques', () => {
     const texts = allText(renderer);
     expect(texts).toContain('Humeur');
     expect(texts).toContain('Plénitude des archétypes');
+    expect(texts).toContain('Ombre par excès');
+    expect(texts).toContain('Ombre par manque');
     expect(texts).toContain('jours avec bilan');
   });
 

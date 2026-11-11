@@ -17,6 +17,9 @@ export const radii = {
   full: 999,
 } as const;
 
+/** Barre d'onglets flottante : les écrans et le bouton du coach se placent au-dessus. */
+export const tabBar = { height: 72, margin: 10 } as const;
+
 export const shadows = {
   card: {
     shadowOffset: { width: 0, height: 8 },

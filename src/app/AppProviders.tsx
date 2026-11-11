@@ -14,31 +14,46 @@ import {
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { hydrateDb } from '@/services/local-db.service';
 import { setupNotificationHandlers } from '@/services/notifications.service';
+import { startPlanMonitoring } from '@/services/plan.service';
 import { startSyncMonitoring } from '@/services/sync.service';
+import { useCoachStore } from '@/stores/coach.store';
+import { useLibraryStore } from '@/stores/library.store';
+import { usePlanStore } from '@/stores/plan.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { useVoiceStore } from '@/stores/voice.store';
 import { ThemeProvider, useTheme } from '@/theme';
 
 function AppContent() {
   const { colors, isDark } = useTheme();
   const settingsHydrated = useSettingsStore(s => s.isHydrated);
   const hydrateSettings = useSettingsStore(s => s.hydrate);
+  const hydrateCoach = useCoachStore(s => s.hydrate);
+  const hydratePlans = usePlanStore(s => s.hydrate);
+  const hydrateLibrary = useLibraryStore(s => s.hydrate);
+  const loadVoice = useVoiceStore(s => s.load);
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
     hydrateSettings();
+    hydrateCoach();
+    hydratePlans();
+    hydrateLibrary();
+    loadVoice();
     hydrateDb()
       .catch(e => console.warn('Lecture de la base locale impossible', e))
       .finally(() => setDbReady(true));
-  }, [hydrateSettings]);
+  }, [hydrateSettings, hydrateCoach, hydratePlans, hydrateLibrary, loadVoice]);
 
   const ready = settingsHydrated && dbReady;
 
   useEffect(() => {
     if (!ready) return;
     const stopSync = startSyncMonitoring();
+    const stopPlans = startPlanMonitoring();
     const stopNotifications = setupNotificationHandlers();
     return () => {
       stopSync();
+      stopPlans();
       stopNotifications();
     };
   }, [ready]);

@@ -15,6 +15,12 @@ export type AppSettings = {
   profile: Profile | null;
   morning: ReminderTime;
   evening: ReminderTime;
+  /** Le coach prépare un retour quand le bilan du soir est validé. */
+  coachAfterBilan: boolean;
+  /** Le coach choisit le programme du lendemain à la validation du bilan du soir. */
+  coachPlansTomorrow: boolean;
+  /** Une fois par jour avec le réseau, de nouveaux versets et citations vérifiés à la source. */
+  libraryEnrichment: boolean;
   /** Horodatage serveur de la dernière synchronisation réussie. */
   lastSyncAt: string | null;
   /** URL de la feuille synchronisée à lastSyncAt (une autre URL dans .env relance une synchro complète). */
@@ -27,6 +33,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   profile: null,
   morning: { enabled: true, hour: 7, minute: 0 },
   evening: { enabled: true, hour: 21, minute: 30 },
+  coachAfterBilan: true,
+  coachPlansTomorrow: true,
+  libraryEnrichment: true,
   lastSyncAt: null,
   lastSyncTarget: null,
   lastSyncMessage: null,

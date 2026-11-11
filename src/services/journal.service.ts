@@ -49,7 +49,10 @@ export function listCheckins(from: string, to: string): Checkin[] {
 
 export interface ArchetypeScore {
   plenitude: number | null;
-  shadow: number | null;
+  /** Ombre par excès (pôle actif). */
+  shadow_active: number | null;
+  /** Ombre par manque (pôle passif). */
+  shadow_passive: number | null;
 }
 
 interface ScoreRow extends ArchetypeScore {
@@ -65,7 +68,11 @@ export function getArchetypeScores(
     'archetype_scores',
     s => s.date === date,
   )) {
-    out[r.archetype] = { plenitude: r.plenitude, shadow: r.shadow };
+    out[r.archetype] = {
+      plenitude: r.plenitude,
+      shadow_active: r.shadow_active,
+      shadow_passive: r.shadow_passive,
+    };
   }
   return out;
 }
@@ -82,10 +89,8 @@ export function saveArchetypeScore(
   });
 }
 
-export interface ArchetypeAverage {
+export interface ArchetypeAverage extends ArchetypeScore {
   archetype: ArchetypeKey;
-  plenitude: number | null;
-  shadow: number | null;
   days: number;
 }
 
@@ -108,7 +113,8 @@ export function archetypeAverages(
   return [...groups.entries()].map(([archetype, rows]) => ({
     archetype,
     plenitude: mean(rows.map(r => r.plenitude)),
-    shadow: mean(rows.map(r => r.shadow)),
+    shadow_active: mean(rows.map(r => r.shadow_active)),
+    shadow_passive: mean(rows.map(r => r.shadow_passive)),
     days: rows.length,
   }));
 }
@@ -123,7 +129,12 @@ export function archetypeHistory(
     'archetype_scores',
     s => s.archetype === archetype && s.date >= from && s.date <= to,
   )
-    .map(({ date, plenitude, shadow }) => ({ date, plenitude, shadow }))
+    .map(({ date, plenitude, shadow_active, shadow_passive }) => ({
+      date,
+      plenitude,
+      shadow_active,
+      shadow_passive,
+    }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

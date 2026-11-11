@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { env } from '@/config/env';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useSyncStore, type SyncResult } from '@/stores/sync.store';
+import { fetchWithTimeout } from '@/utils/fetch';
 import {
   applyRemoteRows,
   getDirtyRows,
@@ -33,20 +34,6 @@ function isConnected(state: NetInfoState): boolean {
   return state.isConnected;
 }
 
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  ms: number,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 let inFlight: Promise<SyncResult> | null = null;
 
 /** Envoie les modifications locales puis récupère celles du Google Sheet (fusion par updated_at). */
@@ -72,8 +59,7 @@ async function runSync(): Promise<SyncResult> {
       skipped: true,
       pushed: 0,
       pulled: 0,
-      message:
-        'Synchronisation non configurée (PSYCHO_SHEETS_SYNC_URL / PSYCHO_SHEETS_SYNC_TOKEN dans .env)',
+      message: 'Synchronisation indisponible pour le moment',
     };
   }
   // Nouvelle feuille dans .env : on repart de zéro pour tout récupérer.
@@ -117,13 +103,11 @@ async function runSync(): Promise<SyncResult> {
     try {
       json = JSON.parse(text);
     } catch {
-      throw new Error(
-        `Réponse inattendue (HTTP ${res.status}). Vérifiez que le script est déployé en « Application Web » avec l'accès « Tout le monde ».`,
-      );
+      throw new Error(`réponse illisible (HTTP ${res.status})`);
     }
     const data = serverResponseSchema.parse(json);
     if (!data.ok || !data.serverTime) {
-      throw new Error(data.error ?? 'Erreur inconnue du script');
+      throw new Error(data.error ?? 'erreur inconnue');
     }
 
     for (const table of SYNC_TABLE_NAMES) {
@@ -143,13 +127,12 @@ async function runSync(): Promise<SyncResult> {
     });
     result = { ok: true, pushed, pulled, message };
   } catch (e) {
+    // Le détail technique reste dans les journaux, jamais à l'écran.
+    log('échec', e);
     const message =
-      e instanceof Error
-        ? e.name === 'AbortError'
-          ? 'Délai dépassé'
-          : e.message
-        : String(e);
-    log('échec', message);
+      e instanceof Error && e.name === 'AbortError'
+        ? 'Délai dépassé'
+        : 'La synchronisation n’a pas abouti. Réessaie plus tard.';
     await update({ lastSyncMessage: `Échec : ${message}` });
     result = { ok: false, pushed: 0, pulled: 0, message };
   }

@@ -8,11 +8,14 @@ import React, {
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Button } from '@/components/ui/Button';
+import { CheckinSummary } from '@/components/checkin/CheckinSummary';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { Scale } from '@/components/ui/Scale';
+import { env } from '@/config/env';
 import { archetypesForProfile, type ArchetypeKey } from '@/content/archetypes';
+import { CRISIS_NOTICE, needsCrisisNotice } from '@/content/coach';
 import {
   getArchetypeScores,
   getCheckin,
@@ -22,14 +25,24 @@ import {
   type CheckinInput,
 } from '@/services/journal.service';
 import { subscribe } from '@/services/local-db.service';
+import { planTomorrow } from '@/services/plan.service';
+import { useCoachStore } from '@/stores/coach.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
+import { toDayKey } from '@/utils/dates';
 
 const SLEEP_OPTIONS = [4, 5, 6, 7, 8, 9, 10];
+const TEXT_FIELDS = [
+  'intention',
+  'gratitude',
+  'wins',
+  'lessons',
+  'notes',
+] as const;
 
 type Scores = Partial<Record<ArchetypeKey, ArchetypeScore>>;
-type TextField = 'intention' | 'gratitude' | 'wins' | 'lessons' | 'notes';
+type TextField = (typeof TEXT_FIELDS)[number];
 
 export function CheckinForm({ date }: { date: string }) {
   // Remonte le formulaire uniquement quand une synchronisation apporte des données distantes.
@@ -52,9 +65,13 @@ function Form({ date }: { date: string }) {
   );
   const navigation = useNavigation();
   const profile = useSettingsStore(s => s.profile);
+  const coachAfterBilan = useSettingsStore(s => s.coachAfterBilan);
+  const coachPlansTomorrow = useSettingsStore(s => s.coachPlansTomorrow);
+  const reactToBilan = useCoachStore(s => s.reactToBilan);
   const archetypes = archetypesForProfile(profile ?? 'integral');
   const [c, setC] = useState<CheckinInput>(() => getCheckin(date) ?? {});
   const [scores, setScores] = useState<Scores>(() => getArchetypeScores(date));
+  const [editing, setEditing] = useState(false);
 
   // Texte : sauvegarde différée pendant la frappe, immédiate à la perte du focus ou au démontage.
   const pending = useRef<Partial<Record<TextField, string>>>({});
@@ -83,7 +100,13 @@ function Form({ date }: { date: string }) {
   const setScore = (key: ArchetypeKey, patch: Partial<ArchetypeScore>) => {
     setScores(prev => ({
       ...prev,
-      [key]: { plenitude: null, shadow: null, ...prev[key], ...patch },
+      [key]: {
+        plenitude: null,
+        shadow_active: null,
+        shadow_passive: null,
+        ...prev[key],
+        ...patch,
+      },
     }));
     saveArchetypeScore(date, key, patch);
   };
@@ -100,20 +123,63 @@ function Form({ date }: { date: string }) {
     />
   );
 
+  // Retour au résumé, sans nouvelle validation : le coach ne repart pas une seconde fois.
+  const finishEditing = () => {
+    flush();
+    setEditing(false);
+  };
+
   const validateEvening = () => {
     flush();
     const done = c.evening_done ? 0 : 1;
     set({ evening_done: done });
-    if (done) {
-      Alert.alert(
-        'Bilan enregistré',
-        'Belle journée de travail sur toi. Repose-toi bien. 🌙',
-      );
-    }
+    if (!done) return;
+    const crisis = needsCrisisNotice(
+      TEXT_FIELDS.map(field => c[field] ?? '').join('\n'),
+    );
+    const isToday = env.isCoachConfigured && date === toDayKey();
+    const coachReacts = isToday && coachAfterBilan;
+    const coachPlans = isToday && coachPlansTomorrow;
+    if (coachReacts) reactToBilan(date, crisis);
+    if (coachPlans) planTomorrow();
+    const closing = 'Belle journée de travail sur toi. Repose-toi bien. 🌙';
+    const coachWork = coachReacts
+      ? coachPlans
+        ? 'Le coach te prépare un retour et le programme de demain.'
+        : 'Le coach te prépare un retour, tu le liras quand tu voudras.'
+      : coachPlans
+      ? 'Le coach prépare ton programme de demain.'
+      : '';
+    Alert.alert(
+      'Bilan enregistré',
+      crisis
+        ? CRISIS_NOTICE
+        : coachWork
+        ? `${closing}\n\n${coachWork}`
+        : closing,
+    );
   };
+
+  // Un bilan validé s'affiche en lecture seule ; le crayon rouvre le formulaire.
+  if (c.evening_done && !editing) {
+    return (
+      <CheckinSummary
+        checkin={c}
+        scores={scores}
+        archetypes={archetypes}
+        onEdit={() => setEditing(true)}
+      />
+    );
+  }
 
   return (
     <View style={styles.list}>
+      {c.evening_done ? (
+        <Text style={styles.muted}>
+          ✏️ Tu modifies un bilan validé : tout est enregistré au fil de la
+          saisie.
+        </Text>
+      ) : null}
       <Card style={[styles.card, { borderLeftColor: colors.accent }]}>
         <Text style={styles.h3}>🌅 Matin</Text>
         {textField(
@@ -154,8 +220,8 @@ function Form({ date }: { date: string }) {
       <Card style={styles.card}>
         <Text style={styles.h3}>🧭 Archétypes</Text>
         <Text style={styles.muted}>
-          Plénitude : à quel point as-tu incarné la forme mature ? Ombre : à
-          quel point ses pôles d'ombre se sont-ils manifestés ?
+          Plénitude : à quel point as-tu incarné la forme mature ? Excès et
+          manque : à quel point chaque pôle d'ombre s'est-il manifesté ?
         </Text>
       </Card>
 
@@ -186,10 +252,18 @@ function Form({ date }: { date: string }) {
               onChange={v => setScore(a.key, { plenitude: v })}
             />
             <Scale
-              label={`Ombre (${a.shadowActive.name} / ${a.shadowPassive.name})`}
+              label={`Ombre par excès (${a.shadowActive.name})`}
               color={colors.mutedForeground}
-              value={s?.shadow ?? null}
-              onChange={v => setScore(a.key, { shadow: v })}
+              value={s?.shadow_active ?? null}
+              onChange={v => setScore(a.key, { shadow_active: v })}
+              lowLabel="Absente"
+              highLabel="Dominante"
+            />
+            <Scale
+              label={`Ombre par manque (${a.shadowPassive.name})`}
+              color={colors.mutedForeground}
+              value={s?.shadow_passive ?? null}
+              onChange={v => setScore(a.key, { shadow_passive: v })}
               lowLabel="Absente"
               highLabel="Dominante"
             />
@@ -231,9 +305,12 @@ function Form({ date }: { date: string }) {
           'Journal, émotions, rêves, prières…',
         )}
         <Button
-          title={c.evening_done ? '✓ Soir validé' : 'Valider le bilan du soir'}
-          variant={c.evening_done ? 'outline' : 'primary'}
-          onPress={validateEvening}
+          title={
+            c.evening_done
+              ? '✓ Terminer les modifications'
+              : 'Valider le bilan du soir'
+          }
+          onPress={c.evening_done ? finishEditing : validateEvening}
         />
       </Card>
     </View>

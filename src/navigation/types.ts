@@ -15,6 +15,7 @@ export type RootStackParamList = {
   GoalDetail: { goalId: string };
   Archetype: { archetypeKey: ArchetypeKey };
   DayCheckin: { date: string };
+  Coach: undefined;
 };
 
 declare global {

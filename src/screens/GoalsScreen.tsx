@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { RingChart, SplitChart } from '@/components/charts';
+import { CoachGoalSuggestions } from '@/components/goals/CoachGoalSuggestions';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -9,6 +10,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Scale } from '@/components/ui/Scale';
+import { env } from '@/config/env';
 import { ARCHETYPES } from '@/content/archetypes';
 import { useDbQuery } from '@/hooks/useDb';
 import {
@@ -162,6 +164,16 @@ export function GoalsScreen() {
         />
         <Button title="Ajouter" onPress={add} disabled={!title.trim()} />
       </Card>
+
+      {env.isCoachConfigured && (period === 'day' || period === 'week') ? (
+        <CoachGoalSuggestions
+          key={`${period}:${key}`}
+          period={period}
+          periodKey={key}
+          periodLabel={periodTitle(period, ref)}
+          existing={data.goals.map(g => g.title)}
+        />
+      ) : null}
 
       {data.goals.map(g => (
         <GoalRow key={g.id} goal={g} statusColor={statusColors[g.status]} />

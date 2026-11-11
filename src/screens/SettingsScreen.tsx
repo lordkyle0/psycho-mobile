@@ -15,7 +15,15 @@ import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Input';
 import { TimeStepper } from '@/components/ui/TimeStepper';
 import { env } from '@/config/env';
+import {
+  bilanReactionNote,
+  coachPrivacyNote,
+  LIBRARY_NOTE,
+  PLAN_NOTE,
+  voicePrivacyNote,
+} from '@/content/coach';
 import { PROFILE_LABELS, type Profile } from '@/content/archetypes';
+import { allPhilosophy, allVerses } from '@/content/readings';
 import { useDbQuery } from '@/hooks/useDb';
 import { countDirty } from '@/services/local-db.service';
 import {
@@ -24,26 +32,21 @@ import {
   scheduleReminders,
 } from '@/services/notifications.service';
 import { syncNow } from '@/services/sync.service';
+import { useLibraryStore } from '@/stores/library.store';
 import { useSettingsStore, type ReminderTime } from '@/stores/settings.store';
 import { useSyncStore } from '@/stores/sync.store';
 import type { ThemeMode } from '@/stores/theme.store';
+import { useVoiceStore } from '@/stores/voice.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
 
+const UNAVAILABLE = '⚪ Indisponible pour le moment';
 const PROFILES: Profile[] = ['masculin', 'feminin', 'integral'];
 const THEME_MODES: Array<{ mode: ThemeMode; label: string }> = [
   { mode: 'system', label: 'Système' },
   { mode: 'light', label: 'Clair' },
   { mode: 'dark', label: 'Sombre' },
 ];
-
-/** Affiche l'URL du script sans révéler l'identifiant complet. */
-function maskSyncUrl(url: string): string {
-  const match = url.match(/\/macros\/s\/([^/]+)\/exec$/);
-  if (!match) return url;
-  const id = match[1];
-  return `…/macros/s/${id.slice(0, 6)}…${id.slice(-4)}/exec`;
-}
 
 export function SettingsScreen() {
   const { colors, typography, mode, setMode } = useTheme();
@@ -54,7 +57,15 @@ export function SettingsScreen() {
   const settings = useSettingsStore();
   const isSyncing = useSyncStore(s => s.isSyncing);
   const isOnline = useSyncStore(s => s.isOnline);
+  const canListen = useVoiceStore(s => s.canListen);
+  const onDevice = useVoiceStore(s => s.onDevice);
   const pending = useDbQuery(countDirty, []);
+  const addedCount = useLibraryStore(
+    s => s.verses.length + s.philosophy.length,
+  );
+  const pendingLabel = `${pending} modification${
+    pending > 1 ? 's' : ''
+  } en attente`;
 
   const [name, setName] = useState(settings.name);
   const [morning, setMorning] = useState(settings.morning);
@@ -123,7 +134,7 @@ export function SettingsScreen() {
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.h3}>Rappels (notifications natives)</Text>
+        <Text style={styles.h3}>Rappels</Text>
         <ReminderEditor
           label="🌅 Matin — programme du jour"
           value={morning}
@@ -149,35 +160,79 @@ export function SettingsScreen() {
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.h3}>Synchronisation Google Sheets</Text>
-        <Text style={styles.muted}>
-          Tes données sont toujours enregistrées sur le téléphone. Dès qu'une
-          connexion est disponible, elles sont envoyées vers ta feuille Google,
-          et les modifications faites ailleurs sont récupérées.
-        </Text>
-        <Text style={styles.label}>
-          {env.isSyncConfigured
-            ? `✅ Feuille configurée : ${maskSyncUrl(env.syncUrl)}`
-            : '⚠️ Non configurée : renseigne PSYCHO_SHEETS_SYNC_URL et PSYCHO_SHEETS_SYNC_TOKEN dans le fichier .env, puis reconstruis l’application.'}
-        </Text>
-        <Text style={styles.muted}>
-          {isOnline ? '🟢 En ligne' : '🔴 Hors ligne'} · {pending}{' '}
-          modification(s) en attente
-          {settings.lastSyncAt
-            ? ` · dernière synchro ${new Date(
-                settings.lastSyncAt,
-              ).toLocaleString('fr-FR')}`
-            : ''}
-        </Text>
-        {settings.lastSyncMessage ? (
-          <Text style={styles.muted}>{settings.lastSyncMessage}</Text>
-        ) : null}
-        {isSyncing ? <ActivityIndicator color={colors.primary} /> : null}
-        <Button
-          title="Synchroniser maintenant"
-          onPress={runSync}
-          disabled={isSyncing || !env.isSyncConfigured}
-        />
+        <Text style={styles.h3}>Synchronisation</Text>
+        {env.isSyncConfigured ? (
+          <>
+            <Text style={styles.muted}>
+              {isOnline ? '🟢 En ligne' : '🔴 Hors ligne'} · {pendingLabel}
+              {settings.lastSyncAt
+                ? ` · dernière synchro ${new Date(
+                    settings.lastSyncAt,
+                  ).toLocaleString('fr-FR')}`
+                : ''}
+            </Text>
+            {settings.lastSyncMessage ? (
+              <Text style={styles.muted}>{settings.lastSyncMessage}</Text>
+            ) : null}
+            {isSyncing ? <ActivityIndicator color={colors.primary} /> : null}
+            <Button
+              title="Synchroniser maintenant"
+              onPress={runSync}
+              disabled={isSyncing}
+            />
+          </>
+        ) : (
+          <Text style={styles.muted}>{UNAVAILABLE}</Text>
+        )}
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.h3}>Coach</Text>
+        {env.isCoachConfigured ? (
+          <>
+            <Text style={styles.muted}>🟢 Disponible</Text>
+            <Text style={styles.muted}>
+              {coachPrivacyNote(env.isCoachScript)}
+            </Text>
+            <SwitchRow
+              label="📝 Retour après le bilan du soir"
+              value={settings.coachAfterBilan}
+              onChange={coachAfterBilan => settings.update({ coachAfterBilan })}
+            />
+            <Text style={styles.muted}>
+              {bilanReactionNote(env.isCoachScript)}
+            </Text>
+            <SwitchRow
+              label="📅 Programme de demain choisi par le coach"
+              value={settings.coachPlansTomorrow}
+              onChange={coachPlansTomorrow =>
+                settings.update({ coachPlansTomorrow })
+              }
+            />
+            <Text style={styles.muted}>{PLAN_NOTE}</Text>
+            <SwitchRow
+              label="📚 Enrichir la bibliothèque"
+              value={settings.libraryEnrichment}
+              onChange={libraryEnrichment =>
+                settings.update({ libraryEnrichment })
+              }
+            />
+            <Text style={styles.muted}>{LIBRARY_NOTE}</Text>
+            <Text style={styles.muted}>
+              Bibliothèque : {allVerses().length} versets,{' '}
+              {allPhilosophy().length} lectures, dont {addedCount} ajouts
+              vérifiés.
+            </Text>
+            {canListen ? (
+              <>
+                <Text style={styles.label}>🎤 Voix</Text>
+                <Text style={styles.muted}>{voicePrivacyNote(onDevice)}</Text>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <Text style={styles.muted}>{UNAVAILABLE}</Text>
+        )}
       </Card>
 
       <Text style={[styles.muted, styles.center]}>
@@ -186,6 +241,33 @@ export function SettingsScreen() {
         les services d'urgence de ton pays.
       </Text>
     </Screen>
+  );
+}
+
+function SwitchRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const { colors, typography } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, typography),
+    [colors, typography],
+  );
+  return (
+    <View style={styles.between}>
+      <Text style={styles.label}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.primary, false: colors.border }}
+      />
+    </View>
   );
 }
 
@@ -205,15 +287,11 @@ function ReminderEditor({
   );
   return (
     <View style={styles.reminder}>
-      <View style={styles.between}>
-        <Text style={styles.label}>{label}</Text>
-        <Switch
-          accessibilityLabel={label}
-          value={value.enabled}
-          onValueChange={enabled => onChange({ ...value, enabled })}
-          trackColor={{ true: colors.primary, false: colors.border }}
-        />
-      </View>
+      <SwitchRow
+        label={label}
+        value={value.enabled}
+        onChange={enabled => onChange({ ...value, enabled })}
+      />
       {value.enabled ? (
         <TimeStepper
           hour={value.hour}

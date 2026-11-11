@@ -156,7 +156,8 @@ describe('synchronisation Google Sheets', () => {
       text: async () => JSON.stringify({ ok: false, error: 'Jeton invalide' }),
     });
     const result = await syncNow();
-    expect(result).toMatchObject({ ok: false, message: 'Jeton invalide' });
+    expect(result.ok).toBe(false);
+    expect(result.message).not.toContain('Jeton');
     expect(countDirty()).toBe(1);
   });
 

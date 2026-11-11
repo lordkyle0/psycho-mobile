@@ -6,9 +6,9 @@ import {
 } from './archetypes';
 import { ARCHETYPE_EXERCISES, BODY, BREATHING, EVENING } from './exercises';
 import {
+  allPhilosophy,
+  allVerses,
   biblePlan,
-  PHILOSOPHY,
-  VERSES,
   type BiblePlan,
   type PhilosophyReading,
   type Verse,
@@ -83,28 +83,87 @@ function chooseFocus(
   };
 }
 
+/** Verset et lecture affichés un jour donné. */
+export type ShownPick = { verseId: string; philoId: string };
+
+/**
+ * Pas de répétition tant que la bibliothèque n'est pas épuisée : d'abord un élément jamais montré
+ * lié à l'archétype, puis n'importe quel élément jamais montré, et seulement ensuite une reprise.
+ */
+function pickFresh<T extends { id: string; archetypes: ArchetypeKey[] }>(
+  list: T[],
+  focus: ArchetypeKey,
+  used: Set<string>,
+  seed: number,
+): T {
+  const matching = (items: T[]) =>
+    items.filter(item => item.archetypes.includes(focus));
+  const fresh = list.filter(item => !used.has(item.id));
+  const pool = [matching(fresh), fresh, matching(list), list].find(
+    items => items.length > 0,
+  );
+  return pick(pool ?? list, seed);
+}
+
+/** Choix du coach pour un jour, fait uniquement parmi les identifiants de la bibliothèque. */
+export interface CoachPlan {
+  date: string;
+  focus: ArchetypeKey;
+  verseId: string;
+  philoId: string;
+  exerciseId?: string;
+  /** Une phrase adressée à la personne, qui explique le choix. */
+  note: string;
+}
+
+/** Applique un choix du coach s'il reste valable : identifiants connus et archétype du profil. */
+export function resolvePlan(plan: CoachPlan, profile: Profile) {
+  const focus = archetypesForProfile(profile).find(a => a.key === plan.focus);
+  const verse = allVerses().find(v => v.id === plan.verseId);
+  const philosophy = allPhilosophy().find(p => p.id === plan.philoId);
+  if (!focus || !verse || !philosophy || !plan.note.trim()) return null;
+  const exercise = ARCHETYPE_EXERCISES[focus.key].find(
+    e => e.id === plan.exerciseId,
+  );
+  return { focus, verse, philosophy, exercise };
+}
+
 export function buildProgram(
   date: string,
   profile: Profile,
   recent: Partial<Record<ArchetypeKey, number>> = {},
+  plan?: CoachPlan | null,
+  shown: Record<string, ShownPick> = {},
 ): DailyProgram {
   const d = parseDayKey(date);
   const doy = dayOfYear(d);
   const seed = doy + d.getFullYear() * 7;
-  const { focus, reason } = chooseFocus(
-    archetypesForProfile(profile),
-    doy,
-    recent,
-  );
+  const planned =
+    plan && plan.date === date ? resolvePlan(plan, profile) : null;
+  const { focus, reason } = planned
+    ? { focus: planned.focus, reason: `Choisi par le coach : ${plan!.note}` }
+    : chooseFocus(archetypesForProfile(profile), doy, recent);
 
-  const verses = VERSES.filter(v => v.archetypes.includes(focus.key));
-  const verse = pick(verses.length ? verses : VERSES, seed);
-  const philos = PHILOSOPHY.filter(p => p.archetypes.includes(focus.key));
-  const philosophy = pick(philos.length ? philos : PHILOSOPHY, seed);
+  // Sans choix du coach (hors connexion compris), le calcul habituel s'applique : jamais de vide.
+  const verses = allVerses();
+  const readings = allPhilosophy();
+  const kept = shown[date];
+  const earlier = Object.keys(shown).filter(day => day < date);
+  const usedVerses = new Set(earlier.map(day => shown[day].verseId));
+  const usedReadings = new Set(earlier.map(day => shown[day].philoId));
+  const verse =
+    planned?.verse ??
+    verses.find(v => v.id === kept?.verseId) ??
+    pickFresh(verses, focus.key, usedVerses, seed);
+  const philosophy =
+    planned?.philosophy ??
+    readings.find(p => p.id === kept?.philoId) ??
+    pickFresh(readings, focus.key, usedReadings, seed);
   const bible = biblePlan(d.getDate(), doy);
 
   const breathing = pick(BREATHING, seed);
-  const archetypeEx = pick(ARCHETYPE_EXERCISES[focus.key], seed);
+  const archetypeEx =
+    planned?.exercise ?? pick(ARCHETYPE_EXERCISES[focus.key], seed);
   const body = pick(BODY, seed + 3);
   const evening = pick(EVENING, seed);
 

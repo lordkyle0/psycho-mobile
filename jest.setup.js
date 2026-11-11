@@ -36,6 +36,12 @@ jest.mock('@react-native-community/netinfo', () => ({
   },
 }));
 
+// Les écrans sont testés sans SafeAreaProvider : seul le calcul des marges est simulé.
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
 jest.mock('react-native-notify-kit', () =>
   require('react-native-notify-kit/jest-mock'),
 );

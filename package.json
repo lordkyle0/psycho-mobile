@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck",
+    "prestart": "powershell -ExecutionPolicy Bypass -File ./scripts/stop-metro.ps1",
     "start": "node node_modules/react-native/cli.js start",
     "test": "jest"
   },
@@ -53,6 +54,14 @@
     "prettier": "2.8.8",
     "react-test-renderer": "19.2.3",
     "typescript": "^6.0.3"
+  },
+  "codegenConfig": {
+    "name": "PsychoMobileSpecs",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.psychomobile"
+    }
   },
   "engines": {
     "node": ">= 22.11.0"

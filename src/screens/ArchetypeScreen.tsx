@@ -47,8 +47,14 @@ export function ArchetypeScreen({ route }: Props) {
     DAYS,
     SCALE,
   );
-  const shadowLine = buildDailyLine(
-    new Map(history.map(h => [h.date, h.shadow])),
+  const excessLine = buildDailyLine(
+    new Map(history.map(h => [h.date, h.shadow_active])),
+    from,
+    DAYS,
+    SCALE,
+  );
+  const lackLine = buildDailyLine(
+    new Map(history.map(h => [h.date, h.shadow_passive])),
     from,
     DAYS,
     SCALE,
@@ -72,9 +78,15 @@ export function ArchetypeScreen({ route }: Props) {
         color={a.color}
       />
       <StatsChart
-        title="🌑 Ombre"
+        title={`🌑 Ombre par excès : ${a.shadowActive.name}`}
         subtitle="Plus la courbe descend, plus l'ombre recule"
-        model={shadowLine}
+        model={excessLine}
+        color={colors.mutedForeground}
+      />
+      <StatsChart
+        title={`🌑 Ombre par manque : ${a.shadowPassive.name}`}
+        subtitle="Plus la courbe descend, plus l'ombre recule"
+        model={lackLine}
         color={colors.mutedForeground}
       />
 
@@ -89,9 +101,9 @@ export function ArchetypeScreen({ route }: Props) {
 
       <Card style={[styles.card, { borderLeftColor: colors.mutedForeground }]}>
         <Text style={styles.h3}>🌑 Ombre bipolaire</Text>
-        <Text style={styles.label}>Pôle actif — {a.shadowActive.name}</Text>
+        <Text style={styles.label}>Par excès — {a.shadowActive.name}</Text>
         <Text style={styles.muted}>{a.shadowActive.signs}</Text>
-        <Text style={styles.label}>Pôle passif — {a.shadowPassive.name}</Text>
+        <Text style={styles.label}>Par manque — {a.shadowPassive.name}</Text>
         <Text style={styles.muted}>{a.shadowPassive.signs}</Text>
         <Text style={styles.muted}>
           L'ombre n'est pas un ennemi : la reconnaître sans jugement est le

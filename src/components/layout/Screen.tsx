@@ -8,9 +8,17 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
+
+/** Espace sous le contenu : sous un onglet, il dégage la barre et le bouton du coach. */
+const TAB_SCREEN_BOTTOM = 168;
+const NESTED_SCREEN_BOTTOM = 108;
 
 type ScreenProps = {
   title?: string;
@@ -33,20 +41,26 @@ export function Screen({
     () => createStyles(colors, typography),
     [colors, typography],
   );
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardSpace = keyboardHeight ? keyboardHeight + insets.bottom : 0;
+  const contentBottom =
+    (nested ? NESTED_SCREEN_BOTTOM : TAB_SCREEN_BOTTOM) + insets.bottom;
 
   return (
     <SafeAreaView
       style={styles.safe}
       edges={nested ? ['left', 'right'] : ['top', 'left', 'right']}
     >
-      <View pointerEvents="none" style={styles.ambientOne} />
-      <View pointerEvents="none" style={styles.ambientTwo} />
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[styles.flex, { paddingBottom: keyboardSpace }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: keyboardSpace ? spacing.lg : contentBottom },
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -96,7 +110,7 @@ function createStyles(
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.backgroundSecondary },
     flex: { flex: 1 },
-    scroll: { flexGrow: 1, paddingBottom: 108 },
+    scroll: { flexGrow: 1 },
     content: {
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.xl,
@@ -120,25 +134,5 @@ function createStyles(
       backgroundColor: colors.backgroundSecondary,
     },
     loadingText: typography.bodySmall,
-    ambientOne: {
-      position: 'absolute',
-      width: 230,
-      height: 230,
-      borderRadius: 115,
-      right: -120,
-      top: -90,
-      backgroundColor: colors.primarySoft,
-      opacity: 0.65,
-    },
-    ambientTwo: {
-      position: 'absolute',
-      width: 150,
-      height: 150,
-      borderRadius: 75,
-      left: -110,
-      top: 300,
-      backgroundColor: colors.violetSoft,
-      opacity: 0.35,
-    },
   });
 }
