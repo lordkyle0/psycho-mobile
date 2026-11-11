@@ -42,6 +42,9 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
 - **Fiche archétype** : courbes plénitude / ombre sur 30 jours, forme mature, ombres, exercices.
 - **Rappels natifs** matin et soir via `react-native-notify-kit` (successeur maintenu de Notifee) : déclencheurs
   quotidiens AlarmManager, conservés après redémarrage ; un appui ouvre le programme (matin) ou le bilan (soir).
+- **Rappels adaptés** (Réglages › Rappels) : le rappel est sauté quand le bilan correspondant est déjà validé, et un
+  rappel unique part en fin de soirée (90 minutes après celui du soir, 23 h 30 au plus tard) quand une série d'au
+  moins 2 jours risque de s'arrêter. Les rappels sont recalculés à l'ouverture de l'app et après chaque écriture.
 - **Coach** : bouton flottant sur les onglets, qui bat pendant que le coach réfléchit et porte un badge de messages non
   lus ; retour optionnel après le bilan du soir ; conversation à la voix avec les services gratuits d'Android.
 - **Verrou** : Réglages › Confidentialité demande l'empreinte ou le code du téléphone à l'ouverture et après

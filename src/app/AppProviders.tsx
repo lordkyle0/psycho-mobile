@@ -14,7 +14,10 @@ import {
 } from '@/navigation/navigation-ref';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { hydrateDb } from '@/services/local-db.service';
-import { setupNotificationHandlers } from '@/services/notifications.service';
+import {
+  setupNotificationHandlers,
+  startReminderMonitoring,
+} from '@/services/notifications.service';
 import { startPlanMonitoring } from '@/services/plan.service';
 import { startSyncMonitoring } from '@/services/sync.service';
 import { useAccessStore } from '@/stores/access.store';
@@ -68,10 +71,12 @@ function AppContent() {
     const stopSync = startSyncMonitoring();
     const stopPlans = startPlanMonitoring();
     const stopNotifications = setupNotificationHandlers();
+    const stopReminders = startReminderMonitoring();
     return () => {
       stopSync();
       stopPlans();
       stopNotifications();
+      stopReminders();
     };
   }, [ready]);
 

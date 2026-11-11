@@ -15,6 +15,8 @@ export type AppSettings = {
   profile: Profile | null;
   morning: ReminderTime;
   evening: ReminderTime;
+  /** Pas de rappel pour un bilan déjà validé, et un rattrapage quand une série risque de s'arrêter. */
+  smartReminders: boolean;
   /** Le coach prépare un retour quand le bilan du soir est validé. */
   coachAfterBilan: boolean;
   /** Le coach choisit le programme du lendemain à la validation du bilan du soir. */
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   profile: null,
   morning: { enabled: true, hour: 7, minute: 0 },
   evening: { enabled: true, hour: 21, minute: 30 },
+  smartReminders: true,
   coachAfterBilan: true,
   coachPlansTomorrow: true,
   libraryEnrichment: true,

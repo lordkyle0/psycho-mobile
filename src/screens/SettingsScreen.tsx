@@ -34,6 +34,7 @@ import { countDirty } from '@/services/local-db.service';
 import {
   formatTime,
   openExactAlarmSettings,
+  refreshReminders,
   scheduleReminders,
 } from '@/services/notifications.service';
 import { canLock, disableLock, enableLock } from '@/services/secure.service';
@@ -219,6 +220,18 @@ export function SettingsScreen() {
           value={evening}
           onChange={setEvening}
         />
+        <SwitchRow
+          label="🎯 Rappels adaptés"
+          value={settings.smartReminders}
+          onChange={async smartReminders => {
+            await settings.update({ smartReminders });
+            refreshReminders();
+          }}
+        />
+        <Text style={styles.muted}>
+          Pas de rappel quand le bilan est déjà validé, et un rappel de plus en
+          fin de soirée si ta série risque de s'arrêter.
+        </Text>
         <Button
           title="Enregistrer les rappels"
           onPress={saveReminders}
