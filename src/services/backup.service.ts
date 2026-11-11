@@ -7,6 +7,7 @@ import {
   SYNC_TABLE_NAMES,
 } from '@/services/local-db.service';
 import BackupFile from '@/specs/NativeBackupFile';
+import { useCoachMemoryStore } from '@/stores/coach-memory.store';
 import { useCoachStore, type CoachMessage } from '@/stores/coach.store';
 import { useLibraryStore } from '@/stores/library.store';
 import { usePlanStore } from '@/stores/plan.store';
@@ -47,6 +48,7 @@ const backupSchema = z.object({
       }),
     )
     .default([]),
+  coachMemory: z.array(z.string()).default([]),
   plans: z
     .object({
       plans: z.record(z.string(), z.unknown()).default({}),
@@ -84,6 +86,7 @@ export function buildBackup(): Backup {
     },
     tables: Object.fromEntries(SYNC_TABLE_NAMES.map(t => [t, dumpRows(t)])),
     coach: useCoachStore.getState().messages,
+    coachMemory: useCoachMemoryStore.getState().notes,
     plans: { plans: plans.plans, shown: plans.shown },
     library: { verses: library.verses, philosophy: library.philosophy },
   };
@@ -115,6 +118,11 @@ export async function restoreBackup(json: string): Promise<RestoreResult> {
   const messages = await useCoachStore
     .getState()
     .merge(parsed.coach as CoachMessage[]);
+  // La mémoire du téléphone, plus récente, n'est jamais remplacée par celle du fichier.
+  const memory = useCoachMemoryStore.getState();
+  if (memory.notes.length === 0 && parsed.coachMemory.length > 0) {
+    await memory.save(parsed.coachMemory, parsed.exported_at);
+  }
   await usePlanStore
     .getState()
     .merge(

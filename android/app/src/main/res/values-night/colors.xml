@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs du widget, reprises du thème sombre de src/theme/colors.ts. -->
+<resources>
+    <color name="widget_background">#1F1C18</color>
+    <color name="widget_border">#332E27</color>
+    <color name="widget_accent">#D2A55E</color>
+    <color name="widget_text">#F2ECE3</color>
+    <color name="widget_muted">#A69C8E</color>
+</resources>

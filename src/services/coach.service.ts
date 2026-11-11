@@ -3,6 +3,7 @@ import { env } from '@/config/env';
 import { ARCHETYPES, type Profile } from '@/content/archetypes';
 import { COACH_UNAVAILABLE, coachSystemPrompt } from '@/content/coach';
 import { buildProgram } from '@/content/program';
+import { useCoachMemoryStore } from '@/stores/coach-memory.store';
 import { usePlanStore } from '@/stores/plan.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import {
@@ -272,11 +273,18 @@ export async function askCoach(
   turns: CoachTurn[],
   today: string = toDayKey(),
 ): Promise<CoachReply> {
-  const { name, profile } = useSettingsStore.getState();
+  const { name, profile, coachMemory } = useSettingsStore.getState();
+  const { notes } = useCoachMemoryStore.getState();
+  const memory =
+    coachMemory && notes.length
+      ? `\n\n<memoire>\n${notes
+          .map(note => `- ${note}`)
+          .join('\n')}\n</memoire>`
+      : '';
   const system = `${coachSystemPrompt(name)}\n\n<carnet>\n${buildCoachContext(
     today,
     profile ?? 'integral',
-  )}\n</carnet>`;
+  )}\n</carnet>${memory}`;
   return askCoachWith(system, turns);
 }
 

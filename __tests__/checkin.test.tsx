@@ -22,6 +22,9 @@ jest.mock('@/config/env', () => ({
 }));
 jest.mock('@/services/plan.service', () => ({ planTomorrow: jest.fn() }));
 
+// Les rendus complets d'écran sont lents sur une machine chargée (CI, build Gradle en parallèle).
+jest.setTimeout(20_000);
+
 const TODAY = toDayKey();
 
 async function render(element: React.ReactElement) {

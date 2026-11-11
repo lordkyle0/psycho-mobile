@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Psycho</string>
+    <string name="widget_today_label">Psycho · Aujourd\'hui</string>
+    <string name="widget_today_description">Ta série, l\'archétype du jour et l\'état de ton bilan.</string>
+    <string name="widget_streak_default">Nouvelle série</string>
+    <string name="widget_focus_default">Ton programme du jour t\'attend</string>
+    <string name="widget_status_default">Bilan du jour à faire</string>
 </resources>

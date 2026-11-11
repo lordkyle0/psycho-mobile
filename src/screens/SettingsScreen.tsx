@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Pressable,
   StyleSheet,
   Switch,
   Text,
@@ -19,6 +20,7 @@ import {
   bilanReactionNote,
   coachPrivacyNote,
   LIBRARY_NOTE,
+  MEMORY_NOTE,
   PLAN_NOTE,
   voicePrivacyNote,
 } from '@/content/coach';
@@ -40,6 +42,7 @@ import {
 import { canLock, disableLock, enableLock } from '@/services/secure.service';
 import { syncNow } from '@/services/sync.service';
 import { useAccessStore } from '@/stores/access.store';
+import { useCoachMemoryStore } from '@/stores/coach-memory.store';
 import { useLibraryStore } from '@/stores/library.store';
 import { useSettingsStore, type ReminderTime } from '@/stores/settings.store';
 import { useSyncStore } from '@/stores/sync.store';
@@ -76,6 +79,7 @@ export function SettingsScreen() {
     pending > 1 ? 's' : ''
   } en attente`;
 
+  const memoryNotes = useCoachMemoryStore(s => s.notes);
   const savedCode = useAccessStore(s => s.token);
   const setAccessCode = useAccessStore(s => s.setToken);
   const [code, setCode] = useState('');
@@ -110,6 +114,30 @@ export function SettingsScreen() {
       res.message,
     );
   };
+
+  const removeMemoryNote = (index: number) =>
+    Alert.alert('Retirer cette note ?', memoryNotes[index], [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Retirer',
+        style: 'destructive',
+        onPress: () => useCoachMemoryStore.getState().remove(index),
+      },
+    ]);
+
+  const clearMemory = () =>
+    Alert.alert(
+      'Effacer la mémoire du coach ?',
+      'Le coach repart de zéro. Ta conversation et ton carnet ne changent pas.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Effacer',
+          style: 'destructive',
+          onPress: () => useCoachMemoryStore.getState().clear(),
+        },
+      ],
+    );
 
   const saveCode = async () => {
     await setAccessCode(code);
@@ -346,6 +374,29 @@ export function SettingsScreen() {
               {bilanReactionNote(env.isCoachScript)}
             </Text>
             <SwitchRow
+              label="🧠 Mémoire du coach"
+              value={settings.coachMemory}
+              onChange={coachMemory => settings.update({ coachMemory })}
+            />
+            <Text style={styles.muted}>{MEMORY_NOTE}</Text>
+            {memoryNotes.map((note, index) => (
+              <Pressable
+                key={note}
+                accessibilityRole="button"
+                accessibilityLabel={`Retirer la note : ${note}`}
+                onPress={() => removeMemoryNote(index)}
+              >
+                <Text style={styles.note}>• {note}</Text>
+              </Pressable>
+            ))}
+            {memoryNotes.length > 0 ? (
+              <Button
+                title="Effacer la mémoire"
+                variant="ghost"
+                onPress={clearMemory}
+              />
+            ) : null}
+            <SwitchRow
               label="📅 Programme de demain choisi par le coach"
               value={settings.coachPlansTomorrow}
               onChange={coachPlansTomorrow =>
@@ -458,6 +509,7 @@ function createStyles(
     h3: typography.h3,
     label: { ...typography.label, flexShrink: 1 },
     muted: typography.bodySmall,
+    note: typography.body,
     center: { textAlign: 'center' },
     between: {
       flexDirection: 'row',

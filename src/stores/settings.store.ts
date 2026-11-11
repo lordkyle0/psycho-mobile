@@ -19,6 +19,8 @@ export type AppSettings = {
   smartReminders: boolean;
   /** Le coach prépare un retour quand le bilan du soir est validé. */
   coachAfterBilan: boolean;
+  /** Le coach garde quelques notes d'une conversation à l'autre, sur le téléphone. */
+  coachMemory: boolean;
   /** Le coach choisit le programme du lendemain à la validation du bilan du soir. */
   coachPlansTomorrow: boolean;
   /** Une fois par jour avec le réseau, de nouveaux versets et citations vérifiés à la source. */
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   evening: { enabled: true, hour: 21, minute: 30 },
   smartReminders: true,
   coachAfterBilan: true,
+  coachMemory: true,
   coachPlansTomorrow: true,
   libraryEnrichment: true,
   appLock: false,

@@ -13,6 +13,7 @@ import {
   navigationRef,
 } from '@/navigation/navigation-ref';
 import { RootNavigator } from '@/navigation/RootNavigator';
+import { startCoachMemory } from '@/services/coach-memory.service';
 import { hydrateDb } from '@/services/local-db.service';
 import {
   setupNotificationHandlers,
@@ -20,7 +21,9 @@ import {
 } from '@/services/notifications.service';
 import { startPlanMonitoring } from '@/services/plan.service';
 import { startSyncMonitoring } from '@/services/sync.service';
+import { startWidgetMonitoring } from '@/services/widget.service';
 import { useAccessStore } from '@/stores/access.store';
+import { useCoachMemoryStore } from '@/stores/coach-memory.store';
 import { useCoachStore } from '@/stores/coach.store';
 import { useLibraryStore } from '@/stores/library.store';
 import { useLockStore } from '@/stores/lock.store';
@@ -45,6 +48,7 @@ function AppContent() {
     hydrateSettings();
     useAccessStore.getState().hydrate();
     hydrateCoach();
+    useCoachMemoryStore.getState().hydrate();
     hydratePlans();
     hydrateLibrary();
     loadVoice();
@@ -72,11 +76,15 @@ function AppContent() {
     const stopPlans = startPlanMonitoring();
     const stopNotifications = setupNotificationHandlers();
     const stopReminders = startReminderMonitoring();
+    const stopWidget = startWidgetMonitoring();
+    const stopMemory = startCoachMemory();
     return () => {
       stopSync();
       stopPlans();
       stopNotifications();
       stopReminders();
+      stopWidget();
+      stopMemory();
     };
   }, [ready]);
 
