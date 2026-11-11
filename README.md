@@ -246,22 +246,55 @@ avec `tailscale serve`. N'utilisez pas `tailscale funnel`, qui le publierait sur
 ```
 App.tsx / index.js        Point d'entrée (AppProviders) ; handler de notifications en arrière-plan
 src/
-  app/                    AppProviders : SafeArea › Theme › Navigation ; hydratation, synchro, notifications
+  app/                    AppProviders : SafeArea › Theme › Navigation ; hydratation, verrou, et démarrage des
+                          surveillances (synchro, programme, rappels, widget, mémoire du coach, objectifs récurrents)
   navigation/             RootNavigator (stack), MainTabs (onglets flottants), types, navigation-ref
-  screens/                Today, Checkin, Goals, Progress, Settings, Onboarding, GoalDetail, Archetype, DayCheckin
+  screens/                Today, Checkin, Goals, Progress, Settings, Onboarding, GoalDetail, Archetype, DayCheckin, Coach
   components/
     charts/               RingChart, BarChart, LineChart, ProgressBarsChart, SplitChart, StatsChart (repris de kelasi)
-    checkin/              CheckinForm
-    layout/ ui/           Screen, TabIcon, Button, Card, Input, Chip, Scale, ProgressBar, TimeStepper
-  content/                Archétypes, exercices, versets, citations, générateur de programme
-  services/               local-db (AsyncStorage + dirty flags), journal (requêtes), sync (Sheets), notifications
-  stores/                 settings, sync, theme (Zustand, hydratation manuelle comme kelasi)
+    checkin/              CheckinForm, CheckinSummary, DayNav
+    coach/                CoachFab, ListenButton, HelpCallButton
+    goals/                CoachGoalSuggestions
+    layout/ ui/           Screen, LockScreen, TabIcon, Button, IconButton, Card, Input, Chip, Scale, ProgressBar,
+                          TimeStepper
+  content/                Archétypes, exercices, versets, lectures, générateur de programme, textes et consignes du coach
+  services/
+    local-db              AsyncStorage : une clé par ligne, tout en mémoire, drapeau « à synchroniser »
+    journal               Requêtes : bilans, archétypes, objectifs (récurrents, étapes), recherche, série
+    sync                  Google Sheets
+    notifications         Rappels du matin et du soir, rappels adaptés, rattrapage de série
+    coach, coach-memory   Appel du coach (script, puis serveur privé en développement) et mémoire entre conversations
+    plan, enrichment      Programme du lendemain et enrichissement de la bibliothèque
+    goal-suggestions      Objectifs proposés par le coach
+    backup                Fichier de sauvegarde et restauration par fusion
+    secure                Keystore : verrou du carnet et code d'accès de la feuille
+    widget                État du jour envoyé au widget
+  specs/                  Modules natifs (codegen) : NativeCoachVoice, NativeBackupFile, NativeTodayWidget
+  stores/                 settings, access, lock, sync, theme, coach, coach-memory, plan, library, voice
+                          (Zustand, hydratation manuelle comme kelasi)
+  hooks/                  useDb, useEnv, useKeyboardHeight, useLoop
   theme/                  Couleurs (clair / sombre), espacements, typographie, ThemeContext
-  utils/                  dates et périodes, stats (modèles de graphiques), uuid
-  config/env.ts           Variables .env (URL et jeton de la feuille, logs de synchro)
-google-apps-script/       Web App de synchronisation
-__tests__/                Jest : dates & programme, graphiques, base locale & synchro, rendu des écrans
+  utils/                  dates et périodes, stats (modèles de graphiques), insights (tendances), uuid, fetch
+  config/env.ts           Variables .env et code d'accès saisi dans Réglages
+android/app/src/main/java/com/psychomobile/
+                          AppPackage (modules natifs), CoachVoiceModule, BackupFileModule, TodayWidgetModule,
+                          TodayWidgetProvider (widget)
+google-apps-script/       Web App de synchronisation et relais du coach
+__tests__/                Jest : dates & programme, graphiques, tendances, base locale & synchro, sauvegarde, verrou,
+                          code d'accès, rappels, widget, coach & mémoire, objectifs récurrents, recherche, écrans
 ```
+
+### Stockage local
+
+Chaque ligne est une clé AsyncStorage et tout est chargé en mémoire au démarrage. Un an de carnet représente environ
+6 000 lignes : c'est rapide. Avec les journaux de synchronisation (actifs en développement), la console affiche le nombre de lignes et la durée du chargement
+(`[db] … lignes chargées en … ms`). Si ce chargement dépasse la seconde sur ton téléphone, il faudra passer à SQLite
+ou MMKV ; le fichier de sauvegarde (Réglages › Sauvegarde) permet de le faire sans perdre de données.
+
+Après l'ajout d'un module dans `src/specs`, supprime `android/app/.cxx` avant `npm run android`.
+
+**Widget** : appui long sur l'écran d'accueil › Widgets › Psycho. Il montre la série, l'archétype du jour et l'état
+du bilan, jamais une note. Un appui ouvre le bilan.
 
 ## Contenus et sources
 

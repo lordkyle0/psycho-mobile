@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { env } from '@/config/env';
 import { nowIso } from '@/utils/dates';
 
 type ColType = 'text' | 'int' | 'real';
@@ -88,6 +89,7 @@ export function hydrateDb(): Promise<void> {
 }
 
 async function loadAll(): Promise<void> {
+  const startedAt = Date.now();
   const loaded = Object.fromEntries(
     SYNC_TABLE_NAMES.map(t => [t, new Map<string, StoredRow>()]),
   ) as Record<SyncTable, Map<string, StoredRow>>;
@@ -112,6 +114,12 @@ async function loadAll(): Promise<void> {
   for (const t of SYNC_TABLE_NAMES) {
     tables[t].clear();
     loaded[t].forEach((row, id) => tables[t].set(id, row));
+  }
+  // Mesure à surveiller : tout le carnet est en mémoire, le chargement grandit avec lui (voir README).
+  if (env.syncDebug) {
+    console.log(
+      `[db] ${keys.length} lignes chargées en ${Date.now() - startedAt} ms`,
+    );
   }
   emit('remote');
 }
