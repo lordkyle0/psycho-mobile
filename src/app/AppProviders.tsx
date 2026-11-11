@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StatusBar } from 'react-native';
+import { AppState, StatusBar } from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
 } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LockScreen } from '@/components/layout/LockScreen';
 import { LoadingScreen } from '@/components/layout/Screen';
 import {
   flushPendingNavigation,
@@ -18,6 +19,7 @@ import { startPlanMonitoring } from '@/services/plan.service';
 import { startSyncMonitoring } from '@/services/sync.service';
 import { useCoachStore } from '@/stores/coach.store';
 import { useLibraryStore } from '@/stores/library.store';
+import { useLockStore } from '@/stores/lock.store';
 import { usePlanStore } from '@/stores/plan.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useVoiceStore } from '@/stores/voice.store';
@@ -31,6 +33,7 @@ function AppContent() {
   const hydratePlans = usePlanStore(s => s.hydrate);
   const hydrateLibrary = useLibraryStore(s => s.hydrate);
   const loadVoice = useVoiceStore(s => s.load);
+  const locked = useLockStore(s => s.locked);
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
@@ -45,6 +48,17 @@ function AppContent() {
   }, [hydrateSettings, hydrateCoach, hydratePlans, hydrateLibrary, loadVoice]);
 
   const ready = settingsHydrated && dbReady;
+
+  useEffect(() => {
+    if (!settingsHydrated) return;
+    const lock = useLockStore.getState();
+    lock.start();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') lock.onForeground();
+      else lock.onBackground();
+    });
+    return () => subscription.remove();
+  }, [settingsHydrated]);
 
   useEffect(() => {
     if (!ready) return;
@@ -88,6 +102,7 @@ function AppContent() {
       >
         <RootNavigator />
       </NavigationContainer>
+      {locked ? <LockScreen /> : null}
     </>
   );
 }

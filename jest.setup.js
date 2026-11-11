@@ -26,6 +26,30 @@ jest.mock('@react-native-async-storage/async-storage', () => {
   return { __esModule: true, default: api, ...api };
 });
 
+jest.mock('react-native-keychain', () => {
+  const secrets = new Map();
+  return {
+    setGenericPassword: jest.fn(async (username, password, options) => {
+      secrets.set(options?.service, { username, password });
+      return { service: options?.service, storage: 'test' };
+    }),
+    getGenericPassword: jest.fn(
+      async options => secrets.get(options?.service) ?? false,
+    ),
+    resetGenericPassword: jest.fn(async options =>
+      secrets.delete(options?.service),
+    ),
+    isPasscodeAuthAvailable: jest.fn(async () => true),
+    getSupportedBiometryType: jest.fn(async () => 'Fingerprint'),
+    ACCESSIBLE: {
+      WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WhenUnlockedThisDeviceOnly',
+    },
+    ACCESS_CONTROL: {
+      BIOMETRY_ANY_OR_DEVICE_PASSCODE: 'BiometryAnyOrDevicePasscode',
+    },
+  };
+});
+
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: {

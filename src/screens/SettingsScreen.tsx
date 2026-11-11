@@ -31,6 +31,7 @@ import {
   openExactAlarmSettings,
   scheduleReminders,
 } from '@/services/notifications.service';
+import { canLock, disableLock, enableLock } from '@/services/secure.service';
 import { syncNow } from '@/services/sync.service';
 import { useLibraryStore } from '@/stores/library.store';
 import { useSettingsStore, type ReminderTime } from '@/stores/settings.store';
@@ -99,6 +100,22 @@ export function SettingsScreen() {
     );
   };
 
+  const toggleLock = async (appLock: boolean) => {
+    if (!appLock) {
+      await disableLock();
+      await settings.update({ appLock: false });
+      return;
+    }
+    if (!(await canLock())) {
+      Alert.alert(
+        'Verrouillage indisponible',
+        "Ajoute d'abord une empreinte ou un code dans les réglages de sécurité du téléphone.",
+      );
+      return;
+    }
+    if (await enableLock()) await settings.update({ appLock: true });
+  };
+
   return (
     <Screen title="Réglages">
       <Card style={styles.card}>
@@ -157,6 +174,19 @@ export function SettingsScreen() {
             onPress={() => openExactAlarmSettings()}
           />
         ) : null}
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.h3}>Confidentialité</Text>
+        <SwitchRow
+          label="🔒 Verrouiller le carnet"
+          value={settings.appLock}
+          onChange={toggleLock}
+        />
+        <Text style={styles.muted}>
+          L'app demande ton empreinte ou le code du téléphone à l'ouverture, et
+          après 30 secondes passées ailleurs.
+        </Text>
       </Card>
 
       <Card style={styles.card}>

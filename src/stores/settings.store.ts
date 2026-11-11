@@ -21,6 +21,8 @@ export type AppSettings = {
   coachPlansTomorrow: boolean;
   /** Une fois par jour avec le réseau, de nouveaux versets et citations vérifiés à la source. */
   libraryEnrichment: boolean;
+  /** L'app demande l'empreinte ou le code du téléphone à l'ouverture. */
+  appLock: boolean;
   /** Horodatage serveur de la dernière synchronisation réussie. */
   lastSyncAt: string | null;
   /** URL de la feuille synchronisée à lastSyncAt (une autre URL dans .env relance une synchro complète). */
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   coachAfterBilan: true,
   coachPlansTomorrow: true,
   libraryEnrichment: true,
+  appLock: false,
   lastSyncAt: null,
   lastSyncTarget: null,
   lastSyncMessage: null,
