@@ -12,7 +12,11 @@ import {
 } from '@/services/coach.service';
 import { saveCheckin } from '@/services/journal.service';
 import { countDirty, hydrateDb } from '@/services/local-db.service';
-import { selectUnread, useCoachStore } from '@/stores/coach.store';
+import {
+  selectUnread,
+  useCoachStore,
+  weekReviewOf,
+} from '@/stores/coach.store';
 import { isPrivateUrl } from '@/utils/private-url';
 
 const STORAGE_KEY = '@psycho/coach';
@@ -385,6 +389,46 @@ describe('retour après le bilan', () => {
     fetchMock.mockResolvedValue(answer('Parle à quelqu’un.'));
     await react(true);
     expect(useCoachStore.getState().messages[0].crisis).toBe(true);
+  });
+});
+
+describe('synthèse de la semaine', () => {
+  const SUNDAY = '2026-11-08';
+  const WEEK = '2026-W45';
+  const review = () => useCoachStore.getState().reviewWeek(WEEK, 'Semaine 45');
+
+  it('remplace le retour du soir le dimanche, une seule fois', async () => {
+    fetchMock.mockResolvedValue(answer('Ta semaine en trois points.'));
+    await useCoachStore.getState().reactToBilan(SUNDAY, false);
+    await useCoachStore.getState().reactToBilan(SUNDAY, false);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { messages } = useCoachStore.getState();
+    expect(messages[0]).toMatchObject({ bilanDate: SUNDAY, weekKey: WEEK });
+    expect(messages[0].content).toContain('Semaine 45');
+    expect(weekReviewOf(messages, WEEK)?.content).toBe(
+      'Ta semaine en trois points.',
+    );
+  });
+
+  it('ne redemande pas une synthèse déjà faite à la main', async () => {
+    fetchMock.mockResolvedValue(answer('Synthèse.'));
+    expect(await review()).toBe(true);
+    expect(await review()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Le bilan du dimanche reçoit alors son retour habituel.
+    await useCoachStore.getState().reactToBilan(SUNDAY, false);
+    const last = useCoachStore.getState().messages[2];
+    expect(last).toMatchObject({ bilanDate: SUNDAY });
+    expect(last.weekKey).toBeUndefined();
+  });
+
+  it('signale un échec sans rien laisser dans la conversation', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    expect(await review()).toBe(false);
+    expect(useCoachStore.getState().messages).toEqual([]);
+    expect(weekReviewOf([], WEEK)).toBeUndefined();
   });
 });
 

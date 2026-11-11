@@ -127,7 +127,9 @@ export function CoachScreen() {
 
   const renderMessage = ({ item }: { item: CoachMessage }) => (
     <View style={styles.message}>
-      {item.bilanDate ? (
+      {item.weekKey ? (
+        <Text style={styles.bilanNote}>🧭 Synthèse de la semaine</Text>
+      ) : item.bilanDate ? (
         <Text style={styles.bilanNote}>
           ✓ Bilan du {formatShortDate(parseDayKey(item.bilanDate))} validé
         </Text>

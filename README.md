@@ -162,6 +162,10 @@ sauf si tu as enregistré une sauvegarde (Réglages › Sauvegarde).
 bilan et seulement pour le jour même. Le bouton 💬 bat pendant ce temps, puis affiche un badge. Le bilan part donc sans
 autre geste : l'interrupteur de Réglages coupe ce retour et le texte associé dit où il part.
 
+**Synthèse de la semaine** : le dimanche, ce retour devient une synthèse en trois points (ce qui a progressé, ce qui
+revient, un cap pour la semaine suivante). Elle s'affiche aussi dans Objectifs › Semaine, sous les notes de bilan, où
+un bouton permet de la demander à la main pour la semaine en cours. Une seule synthèse par semaine.
+
 **Programme de demain** : à la même validation, le coach choisit l'archétype, le verset, la lecture et l'exercice du
 lendemain d'après le carnet (stress, sommeil, humeur, ombres, notes). Il ne choisit que des identifiants de la
 bibliothèque : un identifiant inconnu fait rejeter le choix, et l'app revient au calcul habituel. Hors connexion, la

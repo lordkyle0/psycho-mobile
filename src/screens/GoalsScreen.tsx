@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { RingChart, SplitChart } from '@/components/charts';
 import { CoachGoalSuggestions } from '@/components/goals/CoachGoalSuggestions';
@@ -12,6 +12,8 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Scale } from '@/components/ui/Scale';
 import { useEnv } from '@/hooks/useEnv';
 import { ARCHETYPES } from '@/content/archetypes';
+import { coachPrivacyNote, WEEK_REVIEW_FAILED } from '@/content/coach';
+import { useCoachStore, weekReviewOf } from '@/stores/coach.store';
 import { useDbQuery } from '@/hooks/useDb';
 import {
   createGoal,
@@ -184,6 +186,7 @@ export function GoalsScreen() {
         key={`${period}:${key}:${data.review?.note ?? ''}`}
         period={period}
         periodKey={key}
+        periodLabel={periodTitle(period, ref)}
         initial={data.review}
       />
     </Screen>
@@ -240,12 +243,32 @@ function GoalRow({ goal, statusColor }: { goal: Goal; statusColor: string }) {
 function ReviewCard({
   period,
   periodKey: key,
+  periodLabel,
   initial,
 }: {
   period: Period;
   periodKey: string;
+  periodLabel: string;
   initial: Review | null;
 }) {
+  const env = useEnv();
+  const messages = useCoachStore(s => s.messages);
+  const reviewWeek = useCoachStore(s => s.reviewWeek);
+  const [asking, setAsking] = useState(false);
+  const synthesis = period === 'week' ? weekReviewOf(messages, key) : undefined;
+  // Le coach ne voit que les 7 derniers jours : il ne peut résumer que la semaine en cours.
+  const canAsk =
+    period === 'week' &&
+    env.isCoachConfigured &&
+    !synthesis &&
+    key === periodKey('week', new Date());
+
+  const askSynthesis = async () => {
+    setAsking(true);
+    const ok = await reviewWeek(key, periodLabel);
+    setAsking(false);
+    if (!ok) Alert.alert('Synthèse', WEEK_REVIEW_FAILED);
+  };
   const { colors, typography } = useTheme();
   const styles = useMemo(
     () => createStyles(colors, typography),
@@ -277,6 +300,24 @@ function ReviewCard({
         multiline
         style={styles.multiline}
       />
+      {synthesis ? (
+        <>
+          <Text style={styles.label}>🧭 Synthèse du coach</Text>
+          <Text style={styles.muted}>{synthesis.content}</Text>
+        </>
+      ) : canAsk ? (
+        <>
+          <Button
+            title="Demander la synthèse au coach"
+            variant="outline"
+            onPress={askSynthesis}
+            loading={asking}
+          />
+          <Text style={styles.caption}>
+            {coachPrivacyNote(env.isCoachScript)}
+          </Text>
+        </>
+      ) : null}
     </Card>
   );
 }

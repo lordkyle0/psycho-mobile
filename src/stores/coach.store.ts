@@ -4,9 +4,16 @@ import {
   bilanRequest,
   INTERRUPTED_REPLY,
   needsCrisisNotice,
+  weekRequest,
 } from '@/content/coach';
 import { askCoach } from '@/services/coach.service';
-import { formatLongDate, nowIso, parseDayKey } from '@/utils/dates';
+import {
+  formatLongDate,
+  nowIso,
+  parseDayKey,
+  periodKey,
+  periodTitle,
+} from '@/utils/dates';
 import { uuid } from '@/utils/uuid';
 
 /** Hors du préfixe @psycho/db/ : la conversation n'est jamais synchronisée vers Google Sheets. */
@@ -24,6 +31,8 @@ export type CoachMessage = {
   unread?: boolean;
   /** Demande envoyée par l'app à la validation de ce bilan, pas écrite par la personne. */
   bilanDate?: string;
+  /** Demande de synthèse de cette semaine ISO (2026-W45) : une seule par semaine. */
+  weekKey?: string;
 };
 
 type CoachState = {
@@ -42,7 +51,19 @@ type CoachState = {
   setOpen: (open: boolean) => void;
   /** Prépare un retour en arrière-plan, une seule fois par bilan. */
   reactToBilan: (date: string, crisis: boolean) => Promise<void>;
+  /** Demande la synthèse d'une semaine. Renvoie false si elle n'a pas pu être préparée. */
+  reviewWeek: (weekKey: string, weekTitle: string) => Promise<boolean>;
 };
+
+/** Synthèse du coach pour cette semaine : la réponse qui suit la demande. */
+export function weekReviewOf(
+  messages: CoachMessage[],
+  weekKey: string,
+): CoachMessage | undefined {
+  const index = messages.findIndex(m => m.weekKey === weekKey);
+  const next = index >= 0 ? messages[index + 1] : undefined;
+  return next?.role === 'assistant' ? next : undefined;
+}
 
 export const selectUnread = (state: CoachState) =>
   state.messages.filter(m => m.unread).length;
@@ -73,6 +94,16 @@ export const useCoachStore = create<CoachState>((set, get) => {
     }
     set({ isThinking: false, error: result.ok ? null : result.message });
     return result.ok;
+  };
+
+  /** Demande préparée par l'app : facultative, une panne ne laisse rien dans la conversation. */
+  const askInBackground = async (request: CoachMessage) => {
+    await append(request);
+    if (await reply()) return true;
+    const kept = get().messages.filter(m => m.id !== request.id);
+    set({ messages: kept, error: null });
+    await save(kept);
+    return false;
   };
 
   return {
@@ -149,20 +180,36 @@ export const useCoachStore = create<CoachState>((set, get) => {
       if (!get().isHydrated) await get().hydrate();
       const { messages, isThinking } = get();
       if (isThinking || messages.some(m => m.bilanDate === date)) return;
-      const request: CoachMessage = {
+      const day = parseDayKey(date);
+      const weekKey = periodKey('week', day);
+      // Le dimanche, le retour du soir devient la synthèse de la semaine.
+      const closesWeek =
+        day.getDay() === 0 && !messages.some(m => m.weekKey === weekKey);
+      await askInBackground({
         id: uuid(),
         role: 'user',
-        content: bilanRequest(formatLongDate(parseDayKey(date))),
+        content: closesWeek
+          ? weekRequest(periodTitle('week', day))
+          : bilanRequest(formatLongDate(day)),
         at: nowIso(),
         crisis: crisis || undefined,
         bilanDate: date,
-      };
-      await append(request);
-      if (await reply()) return;
-      // Ce retour est facultatif : une panne ne laisse rien dans la conversation.
-      const kept = get().messages.filter(m => m.id !== request.id);
-      set({ messages: kept, error: null });
-      await save(kept);
+        weekKey: closesWeek ? weekKey : undefined,
+      });
+    },
+
+    reviewWeek: async (weekKey, weekTitle) => {
+      if (!get().isHydrated) await get().hydrate();
+      const { messages, isThinking } = get();
+      if (isThinking) return false;
+      if (messages.some(m => m.weekKey === weekKey)) return true;
+      return askInBackground({
+        id: uuid(),
+        role: 'user',
+        content: weekRequest(weekTitle),
+        at: nowIso(),
+        weekKey,
+      });
     },
   };
 });

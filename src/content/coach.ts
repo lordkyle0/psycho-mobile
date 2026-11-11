@@ -34,6 +34,14 @@ export function bilanRequest(longDate: string): string {
   return `Je viens de valider mon bilan du ${longDate}. Fais-moi un retour bref : un constat tiré de ce bilan, puis un seul pas concret pour demain.`;
 }
 
+/** Le dimanche, le retour du soir devient la synthèse de la semaine. */
+export function weekRequest(weekTitle: string): string {
+  return `Ma semaine se termine (${weekTitle}). Fais-en la synthèse en trois points courts : ce qui a progressé, ce qui revient ou me freine, puis un cap pour la semaine prochaine.`;
+}
+
+export const WEEK_REVIEW_FAILED =
+  'La synthèse n’a pas pu être préparée. Réessaie plus tard.';
+
 /** La synthèse vocale lirait les marques Markdown. */
 export function forSpeech(text: string, crisis?: boolean): string {
   const clean = text.replace(/[*_#`>]/g, '').trim();
@@ -49,8 +57,8 @@ export function voicePrivacyNote(onDevice: boolean): string {
 /** Le bilan part sans autre geste : la personne doit le savoir avant d'activer ce retour. */
 export function bilanReactionNote(viaScript: boolean): string {
   return viaScript
-    ? 'À la validation, ton bilan est envoyé à Anthropic, à Google ou au service de secours réglé dans ton script, sans autre geste de ta part. Le retour t’attend derrière le bouton 💬.'
-    : 'À la validation, le coach lit ton bilan sans autre geste de ta part. Le retour t’attend derrière le bouton 💬.';
+    ? 'À la validation, ton bilan est envoyé à Anthropic, à Google ou au service de secours réglé dans ton script, sans autre geste de ta part. Le retour t’attend derrière le bouton 💬. Le dimanche, c’est la synthèse de ta semaine.'
+    : 'À la validation, le coach lit ton bilan sans autre geste de ta part. Le retour t’attend derrière le bouton 💬. Le dimanche, c’est la synthèse de ta semaine.';
 }
 
 export const PLAN_REQUEST = 'Prépare mon programme de demain.';
