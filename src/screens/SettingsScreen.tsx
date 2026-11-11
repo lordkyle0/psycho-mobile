@@ -25,6 +25,11 @@ import {
 import { PROFILE_LABELS, type Profile } from '@/content/archetypes';
 import { allPhilosophy, allVerses } from '@/content/readings';
 import { useDbQuery } from '@/hooks/useDb';
+import {
+  isBackupAvailable,
+  restoreBackupFile,
+  saveBackupFile,
+} from '@/services/backup.service';
 import { countDirty } from '@/services/local-db.service';
 import {
   formatTime,
@@ -97,6 +102,33 @@ export function SettingsScreen() {
     Alert.alert(
       res.ok ? 'Synchronisation réussie' : 'Synchronisation',
       res.message,
+    );
+  };
+
+  const saveBackup = async () => {
+    const status = await saveBackupFile();
+    if (status === 'done') {
+      Alert.alert(
+        'Sauvegarde enregistrée',
+        "Le fichier n'est pas chiffré : garde-le dans un endroit sûr.",
+      );
+    } else if (status === 'failed') {
+      Alert.alert('Sauvegarde', "Le fichier n'a pas pu être enregistré.");
+    }
+  };
+
+  const restoreBackup = async () => {
+    const result = await restoreBackupFile();
+    if (!result) return;
+    Alert.alert(
+      result.ok ? 'Sauvegarde restaurée' : 'Restauration',
+      result.ok
+        ? `${result.rows} élément${result.rows > 1 ? 's' : ''} du carnet et ${
+            result.messages
+          } message${
+            result.messages > 1 ? 's' : ''
+          } repris. Ce que le téléphone contenait déjà est conservé.`
+        : result.message,
     );
   };
 
@@ -188,6 +220,22 @@ export function SettingsScreen() {
           après 30 secondes passées ailleurs.
         </Text>
       </Card>
+
+      {isBackupAvailable ? (
+        <Card style={styles.card}>
+          <Text style={styles.h3}>Sauvegarde</Text>
+          <Text style={styles.muted}>
+            Un fichier avec ton carnet, tes objectifs, la conversation avec le
+            coach et tes programmes. Tu choisis où l'enregistrer.
+          </Text>
+          <Button title="Enregistrer une sauvegarde" onPress={saveBackup} />
+          <Button
+            title="Restaurer une sauvegarde"
+            variant="outline"
+            onPress={restoreBackup}
+          />
+        </Card>
+      ) : null}
 
       <Card style={styles.card}>
         <Text style={styles.h3}>Synchronisation</Text>

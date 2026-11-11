@@ -249,9 +249,30 @@ function coerce(type: ColType, value: unknown): Value {
 }
 
 /** Fusion « dernier écrit gagne » basée sur updated_at. Retourne le nombre de lignes appliquées. */
-export async function applyRemoteRows(
+export function applyRemoteRows(
   table: SyncTable,
   rows: Record<string, unknown>[],
+): Promise<number> {
+  return mergeRows(table, rows, 0);
+}
+
+/** Toutes les lignes, suppressions comprises, pour le fichier de sauvegarde. */
+export function dumpRows(table: SyncTable): Row[] {
+  return [...tables[table].values()].map(stripDirty);
+}
+
+/** Même fusion pour un fichier de sauvegarde : les lignes reprises partent ensuite vers la feuille. */
+export function importRows(
+  table: SyncTable,
+  rows: Record<string, unknown>[],
+): Promise<number> {
+  return mergeRows(table, rows, 1);
+}
+
+async function mergeRows(
+  table: SyncTable,
+  rows: Record<string, unknown>[],
+  dirty: 0 | 1,
 ): Promise<number> {
   const schema = SYNC_TABLES[table] as Record<string, ColType>;
   let applied = 0;
@@ -265,7 +286,7 @@ export async function applyRemoteRows(
       id,
       updated_at: updatedAt,
       deleted: coerce('int', remote.deleted) ? 1 : 0,
-      dirty: 0,
+      dirty,
     };
     for (const [col, type] of Object.entries(schema)) {
       row[col] = coerce(type, remote[col]);
@@ -274,6 +295,6 @@ export async function applyRemoteRows(
     await persist(table, row);
     applied++;
   }
-  if (applied > 0) emit('remote');
+  if (applied > 0) emit(dirty ? 'local' : 'remote');
   return applied;
 }

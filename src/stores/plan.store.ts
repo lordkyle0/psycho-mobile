@@ -19,6 +19,11 @@ type PlanState = {
   save: (plan: CoachPlan) => Promise<void>;
   setPending: (date: string | null) => Promise<void>;
   markShown: (date: string, pick: ShownPick) => Promise<void>;
+  /** Reprend une sauvegarde : ce que le téléphone a déjà est conservé. */
+  merge: (
+    plans: Record<string, CoachPlan>,
+    shown: Record<string, ShownPick>,
+  ) => Promise<void>;
 };
 
 const lastEntries = <T>(record: Record<string, T>, max: number) =>
@@ -68,6 +73,15 @@ export const usePlanStore = create<PlanState>((set, get) => {
 
     setPending: async date => {
       set({ pending: date });
+      await persist();
+    },
+
+    merge: async (plans, shown) => {
+      if (!get().isHydrated) await get().hydrate();
+      set({
+        plans: lastEntries({ ...plans, ...get().plans }, MAX_KEPT),
+        shown: lastEntries({ ...shown, ...get().shown }, MAX_SHOWN),
+      });
       await persist();
     },
 

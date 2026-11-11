@@ -36,6 +36,8 @@ type CoachState = {
   send: (text: string) => Promise<void>;
   retry: () => Promise<void>;
   clear: () => Promise<void>;
+  /** Ajoute les messages d'une sauvegarde absents du téléphone. Renvoie le nombre ajouté. */
+  merge: (restored: CoachMessage[]) => Promise<number>;
   /** Marque l'écran ouvert ou fermé : l'ouvrir vaut lecture. */
   setOpen: (open: boolean) => void;
   /** Prépare un retour en arrière-plan, une seule fois par bilan. */
@@ -116,6 +118,21 @@ export const useCoachStore = create<CoachState>((set, get) => {
     clear: async () => {
       set({ messages: [], error: null });
       await AsyncStorage.removeItem(STORAGE_KEY);
+    },
+
+    merge: async restored => {
+      if (!get().isHydrated) await get().hydrate();
+      const known = new Set(get().messages.map(m => m.id));
+      const added = restored
+        .filter(m => !known.has(m.id))
+        .map(m => ({ ...m, unread: undefined }));
+      if (added.length === 0) return 0;
+      const messages = [...get().messages, ...added]
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .slice(-MAX_KEPT);
+      set({ messages });
+      await save(messages);
+      return added.length;
     },
 
     setOpen: open => {

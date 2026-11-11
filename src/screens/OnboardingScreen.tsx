@@ -10,6 +10,10 @@ import {
   PROFILE_LABELS,
   type Profile,
 } from '@/content/archetypes';
+import {
+  isBackupAvailable,
+  restoreBackupFile,
+} from '@/services/backup.service';
 import { scheduleReminders } from '@/services/notifications.service';
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
@@ -50,6 +54,25 @@ export function OnboardingScreen() {
       await update({ name: trimmed, profile, morning, evening });
       setSaving(false);
     }
+  };
+
+  const restore = async () => {
+    const result = await restoreBackupFile();
+    if (!result) return;
+    if (!result.ok) {
+      Alert.alert('Restauration', result.message);
+      return;
+    }
+    const saved = result.settings;
+    if (!saved?.profile) {
+      Alert.alert(
+        'Sauvegarde restaurée',
+        'Ton carnet est repris. Choisis ton profil pour continuer.',
+      );
+      return;
+    }
+    await scheduleReminders(saved);
+    await update(saved);
   };
 
   return (
@@ -118,6 +141,14 @@ export function OnboardingScreen() {
       </Card>
 
       <Button title="Commencer" onPress={start} loading={saving} />
+      {isBackupAvailable ? (
+        <Button
+          title="J'ai déjà une sauvegarde"
+          variant="ghost"
+          onPress={restore}
+          disabled={saving}
+        />
+      ) : null}
     </Screen>
   );
 }
