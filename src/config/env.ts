@@ -43,7 +43,7 @@ export const env = {
   coachModel,
   coachToken: __DEV__ ? (PSYCHO_COACH_TOKEN ?? '').trim() : '',
   isCoachLocal,
-  /** Le carnet et les échanges passent alors par le script, vers Claude puis Gemini. */
+  /** Le carnet et les échanges passent alors par le script, vers Claude, OpenAI puis Gemini. */
   get isCoachScript(): boolean {
     return coachViaScript && this.isSyncConfigured;
   },

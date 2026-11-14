@@ -27,10 +27,36 @@ import {
 } from './journal.service';
 
 export type CoachTurn = { role: 'user' | 'assistant'; content: string };
+export const COACH_PROVIDERS = [
+  'anthropic',
+  'openai',
+  'gemini',
+  'nvidia',
+  'fallback',
+  'local',
+] as const;
+export type CoachProvider = (typeof COACH_PROVIDERS)[number];
+type ProviderAttempt = {
+  provider: CoachProvider;
+  status?: number | null;
+  reason?:
+    | 'http'
+    | 'timeout'
+    | 'network'
+    | 'unavailable'
+    | 'empty'
+    | 'truncated'
+    | null;
+};
 export type CoachReply =
-  | { ok: true; text: string }
+  | { ok: true; text: string; provider?: CoachProvider }
   /** `final` : un refus de sécurité n'est pas renvoyé au service suivant. */
-  | { ok: false; message: string; final?: boolean };
+  | {
+      ok: false;
+      message: string;
+      final?: boolean;
+      provider?: CoachProvider;
+    };
 
 type CoachService = (system: string, turns: CoachTurn[]) => Promise<CoachReply>;
 
@@ -39,8 +65,18 @@ const MAX_NOTE_LENGTH = 240;
 const TIMEOUT_MS = 180_000;
 /** Les modèles à raisonnement dépensent ce budget avant de répondre : à 300, la réponse sort vide. */
 const MAX_TOKENS = 2048;
-/** Le script peut essayer Claude puis Gemini, à 120 s maximum chacun. */
-const SCRIPT_TIMEOUT_MS = 270_000;
+/** Le script peut essayer Claude, OpenAI, Gemini et deux secours, à 45 s maximum chacun. */
+const SCRIPT_TIMEOUT_MS = 330_000;
+
+const providerSchema = z.enum(COACH_PROVIDERS);
+const providerAttemptSchema = z.object({
+  provider: providerSchema,
+  status: z.number().nullable().optional(),
+  reason: z
+    .enum(['http', 'timeout', 'network', 'unavailable', 'empty', 'truncated'])
+    .nullable()
+    .optional(),
+});
 
 const responseSchema = z.object({
   choices: z
@@ -58,7 +94,44 @@ const scriptResponseSchema = z.object({
   text: z.string().nullish(),
   error: z.string().nullish(),
   final: z.boolean().nullish(),
+  provider: providerSchema.nullish(),
+  attempts: z.array(providerAttemptSchema).nullish(),
 });
+
+const PROVIDER_LABELS: Record<CoachProvider, string> = {
+  anthropic: 'Anthropic · Claude',
+  openai: 'OpenAI',
+  gemini: 'Google · Gemini',
+  nvidia: 'NVIDIA',
+  fallback: 'Service de secours',
+  local: 'Serveur privé',
+};
+
+export function coachProviderLabel(provider: CoachProvider): string {
+  return PROVIDER_LABELS[provider] ?? 'Fournisseur';
+}
+
+function providerAttemptSummary(
+  attempts: ProviderAttempt[] | null | undefined,
+) {
+  if (!attempts?.length) return '';
+  const details = attempts.map(({ provider, status, reason }) => {
+    const result =
+      reason === 'http' && status
+        ? `HTTP ${status}`
+        : reason === 'timeout'
+        ? 'délai dépassé'
+        : reason === 'empty'
+        ? 'réponse vide'
+        : reason === 'truncated'
+        ? 'réponse incomplète'
+        : reason === 'network'
+        ? 'connexion impossible'
+        : 'indisponible';
+    return `${coachProviderLabel(provider)} (${result})`;
+  });
+  return `Fournisseurs essayés : ${details.join(' → ')}.`;
+}
 
 function clip(text: string | null): string {
   const clean = (text ?? '').replace(/\s+/g, ' ').trim();
@@ -172,10 +245,10 @@ function unreachable(): CoachReply {
   return { ok: false, message: 'Coach injoignable : vérifie ta connexion.' };
 }
 
-/** Le détail technique reste dans les journaux de développement, jamais à l'écran. */
-function unavailable(detail: string): CoachReply {
+/** Les journaux ne contiennent que le fournisseur et le statut, jamais la requête ni la clé. */
+function unavailable(detail: string, message = COACH_UNAVAILABLE): CoachReply {
   if (__DEV__) console.warn(`Coach : ${detail}`);
-  return { ok: false, message: COACH_UNAVAILABLE };
+  return { ok: false, message };
 }
 
 function failure(e: unknown): CoachReply {
@@ -188,7 +261,7 @@ function failure(e: unknown): CoachReply {
   return unreachable();
 }
 
-/** Le script garde les clés Claude et Gemini : l'APK ne contient que le jeton de synchronisation. */
+/** Le script garde les clés des fournisseurs : aucune clé d'IA ne va dans l'APK. */
 const askScript: CoachService = async (system, turns) => {
   try {
     const res = await fetchWithTimeout(
@@ -207,18 +280,41 @@ const askScript: CoachService = async (system, turns) => {
     );
     if (!res.ok) return unavailable(`script HTTP ${res.status}`);
     const data = scriptResponseSchema.parse(await res.json());
+    const attemptsSummary = providerAttemptSummary(data.attempts);
+    if (__DEV__ && data.provider) {
+      console.info(`Coach : fournisseur ${coachProviderLabel(data.provider)}`);
+    }
+    if (__DEV__ && attemptsSummary) console.warn(`Coach : ${attemptsSummary}`);
     if (data.final) {
       // Seul un refus de sécurité s'adresse à la personne ; les autres erreurs décrivent la configuration.
       return {
         ok: false,
-        message: data.error ?? COACH_UNAVAILABLE,
+        message: [
+          data.error ?? COACH_UNAVAILABLE,
+          data.provider
+            ? `Fournisseur : ${coachProviderLabel(data.provider)}.`
+            : '',
+          attemptsSummary,
+        ]
+          .filter(Boolean)
+          .join('\n'),
         final: true,
+        provider: data.provider ?? undefined,
       };
     }
-    if (!data.ok) return unavailable(data.error ?? 'script sans réponse');
+    if (!data.ok) {
+      return unavailable(
+        data.error ?? 'script sans réponse',
+        [COACH_UNAVAILABLE, attemptsSummary].filter(Boolean).join('\n'),
+      );
+    }
     // Une ancienne version du script traite la demande comme une synchronisation, sans texte.
     return data.text
-      ? { ok: true, text: data.text.replace(/\*\*/g, '') }
+      ? {
+          ok: true,
+          text: data.text.replace(/\*\*/g, ''),
+          provider: data.provider ?? undefined,
+        }
       : unavailable('script à redéployer');
   } catch (e) {
     return failure(e);
@@ -262,13 +358,13 @@ const askLocal: CoachService = async (system, turns) => {
             : 'Le coach n’a rien répondu. Réessaie.',
       };
     }
-    return { ok: true, text };
+    return { ok: true, text, provider: 'local' };
   } catch (e) {
     return failure(e);
   }
 };
 
-/** Essaie le script (Claude, puis Gemini), puis le serveur privé, selon ce que .env renseigne. */
+/** Essaie le script (Claude, OpenAI, puis Gemini et les secours), puis le serveur privé, selon ce que .env renseigne. */
 export async function askCoach(
   turns: CoachTurn[],
   today: string = toDayKey(),

@@ -11,15 +11,15 @@ composants (`Card`, `Button`, `Input`, `TabIcon`, `Screen`) et graphiques (`comp
 
 ## Applications similaires étudiées
 
-| App | Points forts repris | Ce qui manquait |
-| --- | --- | --- |
-| **Stoic** | Check-up matin / soir guidés, citations stoïciennes, journal structuré | Pas d'archétypes, pas de dimension biblique, pas d'objectifs multi-horizons |
-| **Reflectly** | Check-in émotionnel en une minute, prompts quotidiens | Peu de structure, pas d'export tableur |
-| **Journey** | Suivi humeur ↔ activités, objectifs personnalisables, graphiques | Pas de programme quotidien proposé |
-| **Life Note** | Réflexion profonde « avec les grands esprits », dimension spirituelle | Pas de suivi chiffré de l'état |
-| **Stoic Journal AI** | Citation du jour + prompt de réflexion + humeur | Pas d'objectifs, pas de synchro tableur |
-| **Mythos (quiz d'archétypes)** | Cartes quotidiennes par archétype | Pas de suivi dans la durée |
-| **Template Notion KWML** | Fiches Roi / Guerrier / Magicien / Amant, suivi hebdo | Pas mobile, pas de rappels, pas de pendant féminin |
+| App                            | Points forts repris                                                    | Ce qui manquait                                                             |
+| ------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Stoic**                      | Check-up matin / soir guidés, citations stoïciennes, journal structuré | Pas d'archétypes, pas de dimension biblique, pas d'objectifs multi-horizons |
+| **Reflectly**                  | Check-in émotionnel en une minute, prompts quotidiens                  | Peu de structure, pas d'export tableur                                      |
+| **Journey**                    | Suivi humeur ↔ activités, objectifs personnalisables, graphiques       | Pas de programme quotidien proposé                                          |
+| **Life Note**                  | Réflexion profonde « avec les grands esprits », dimension spirituelle  | Pas de suivi chiffré de l'état                                              |
+| **Stoic Journal AI**           | Citation du jour + prompt de réflexion + humeur                        | Pas d'objectifs, pas de synchro tableur                                     |
+| **Mythos (quiz d'archétypes)** | Cartes quotidiennes par archétype                                      | Pas de suivi dans la durée                                                  |
+| **Template Notion KWML**       | Fiches Roi / Guerrier / Magicien / Amant, suivi hebdo                  | Pas mobile, pas de rappels, pas de pendant féminin                          |
 
 ## Fonctionnalités
 
@@ -118,13 +118,13 @@ Vérifications : `npm run check` (ESLint + TypeScript) et `npm test` (Jest) — 
 
 Le script crée une feuille par table :
 
-| Feuille | Clé `id` | Contenu |
-| --- | --- | --- |
-| `checkins` | `2026-10-31` | humeur, énergie, stress, sommeil, intention, gratitudes, victoires, leçons, notes, matin / soir validés |
-| `archetype_scores` | `2026-10-31:roi` | plénitude (1–5), ombre (1–5) |
-| `program_log` | `2026-10-31:bible` | pratique du jour cochée ou non |
-| `goals` | UUID | période, clé (`2026-W44`, `2026-Q4`…), intitulé, notes, statut, progression, archétype, répétition (`recurring`, `series_id`), objectif parent (`parent_id`) |
-| `reviews` | `week:2026-W44` | évaluation et note de bilan de la période |
+| Feuille            | Clé `id`           | Contenu                                                                                                                                                      |
+| ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `checkins`         | `2026-10-31`       | humeur, énergie, stress, sommeil, intention, gratitudes, victoires, leçons, notes, matin / soir validés                                                      |
+| `archetype_scores` | `2026-10-31:roi`   | plénitude (1–5), ombre (1–5)                                                                                                                                 |
+| `program_log`      | `2026-10-31:bible` | pratique du jour cochée ou non                                                                                                                               |
+| `goals`            | UUID               | période, clé (`2026-W44`, `2026-Q4`…), intitulé, notes, statut, progression, archétype, répétition (`recurring`, `series_id`), objectif parent (`parent_id`) |
+| `reviews`          | `week:2026-W44`    | évaluation et note de bilan de la période                                                                                                                    |
 
 Chaque ligne porte `updated_at`, `deleted` (suppression logique) et `_synced_at` (heure serveur, pour ne renvoyer que les
 nouveautés). Les cellules sont au format texte pour que Google Sheets ne transforme pas les dates ; vous pouvez ajouter
@@ -133,17 +133,18 @@ vos propres onglets d'analyse (tableaux croisés, graphiques) qui lisent ces feu
 ## Coach
 
 Le coach répond à partir des bilans, des archétypes et des objectifs. Il passe par le **script Google**, qui essaie
-**Claude** puis **Gemini**. En développement seulement, il se rabat sur votre **serveur privé** : son adresse et son
+**Claude**, **OpenAI**, puis **Gemini**, avant les secours NVIDIA et le service compatible configuré. Une clé absente ou
+un appel en échec fait passer au fournisseur suivant. En développement seulement, il se rabat sur votre **serveur privé** : son adresse et son
 modèle ne sont pas compilés dans l'APK de production. Sans configuration, le bouton n'apparaît pas.
 
-L'écran n'affiche jamais de détail technique (modèle, adresse, nom de clé, code HTTP) : ces informations restent dans
-les journaux de développement. Seuls les noms d'Anthropic et de Google restent visibles, car l'app doit dire où partent
-les données.
+Sous chaque réponse, l'écran affiche le fournisseur utilisé. Si tous les fournisseurs échouent, il indique ceux essayés
+et leurs codes HTTP. Il ne montre ni le modèle, ni l'adresse, ni les noms de clés.
 
-Les clés Claude et Gemini ne sont jamais dans l'app, seulement dans les propriétés du script :
+Les clés Claude, OpenAI et Gemini ne sont jamais dans l'app, seulement dans les propriétés du script :
 
-1. Dans **Paramètres du projet › Propriétés du script**, ajoutez `CLAUDE_API_KEY` et `GEMINI_API_KEY`. `GEMINI_MODEL` est
-   facultatif (défaut `gemini-3.6-flash`).
+1. Dans **Paramètres du projet › Propriétés du script**, ajoutez les clés disponibles : `CLAUDE_API_KEY`, `OPENAI_API_KEY`
+   et `GEMINI_API_KEY`. `OPENAI_MODEL` est facultatif (défaut `gpt-4.1-mini`), comme `GEMINI_MODEL`
+   (défaut `gemini-3.6-flash`). Ne mettez pas ces clés dans le `.env` mobile.
 2. Collez la dernière version de [`Code.gs`](google-apps-script/Code.gs), puis **Déployer › Gérer les déploiements ›
    Modifier › Nouvelle version**. Google demande d'autoriser les appels externes.
 3. Renseignez `.env`, y compris `PSYCHO_SHEETS_SYNC_TOKEN` (voir Synchronisation Google Sheets) :
@@ -157,15 +158,27 @@ Les clés Claude et Gemini ne sont jamais dans l'app, seulement dans les propri�
 
 4. Lancez `npm start -- --reset-cache`, puis `npm run android`.
 
+Si l'app installée utilise déjà ce script, ajoutez la clé et redéployez le script : aucune mise à jour de l'app n'est
+nécessaire pour activer le repli OpenAI. Une nouvelle compilation affichera le fournisseur sous chaque réponse et le
+détail des fournisseurs essayés en cas d'échec.
+
+Après le déploiement du script, les journaux d'exécution indiquent le fournisseur essayé, son résultat et son code HTTP,
+sans enregistrer la question ni la clé. Une version mobile reconstruite affiche aussi le fournisseur sous chaque réponse
+et les fournisseurs essayés en cas d'échec.
+
 **Avec le script, vos données quittent le téléphone** : un résumé du carnet (notes, humeur, objectifs) et la conversation
-passent par votre script, puis partent chez Anthropic, ou chez Google si Claude échoue. L'app l'indique dans l'écran du
-coach et dans Réglages. Le script n'écrit rien dans la feuille ni dans ses journaux.
+passent par votre script, puis partent chez Anthropic, OpenAI si Claude est indisponible, puis Google si OpenAI échoue.
+Les secours configurés sont essayés ensuite. L'app l'indique dans l'écran du coach et dans Réglages. Le script n'écrit
+rien dans la feuille et ne journalise ni les questions ni les clés : ses journaux ne contiennent que le fournisseur, le
+résultat et le code HTTP.
 
 - **Gemini** : utilisez une clé d'un projet avec facturation active. Sur l'offre gratuite, Google peut relire le contenu
   et s'en servir pour améliorer ses produits, et ses conditions demandent de ne pas y envoyer de données personnelles.
 - **Jeton** : `SYNC_TOKEN` n'est plus dans l'APK de production, seulement dans le Keystore du téléphone après saisie.
   Un build de debug le contient toujours : ne le distribuez pas. Plafonnez vos dépenses dans chaque console.
-- **Refus de sécurité** : si Claude refuse une demande, elle n'est pas renvoyée à un autre service.
+- **Refus de sécurité** : si Claude ou OpenAI refuse une demande, elle n'est pas renvoyée à un autre service.
+- **OpenAI** : l'appel utilise [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+  avec `max_completion_tokens` et `store: false`.
 
 Les conversations restent sur le téléphone sous `@psycho/coach` (1 000 derniers messages), hors de la synchronisation
 Google Sheets. Comme `allowBackup` est désactivé, elles disparaissent si l'app est désinstallée ou le téléphone perdu,
@@ -298,7 +311,7 @@ du bilan, jamais une note. Un appui ouvre le bilan.
 
 ## Contenus et sources
 
-- Archétypes : R. Moore & D. Gillette, *King, Warrior, Magician, Lover* (1990) ; Toni Wolff (Mère, Hétaïre, Amazone,
+- Archétypes : R. Moore & D. Gillette, _King, Warrior, Magician, Lover_ (1990) ; Toni Wolff (Mère, Hétaïre, Amazone,
   Médiale) avec la Reine comme centre ordonnateur.
 - Versets : Louis Segond 1910 (domaine public). Citations philosophiques : formulations françaises usuelles. Tout est
   modifiable dans `src/content/readings.ts`.

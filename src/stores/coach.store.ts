@@ -7,6 +7,7 @@ import {
   weekRequest,
 } from '@/content/coach';
 import { askCoach } from '@/services/coach.service';
+import type { CoachProvider } from '@/services/coach.service';
 import {
   formatLongDate,
   nowIso,
@@ -25,6 +26,8 @@ export type CoachMessage = {
   role: 'user' | 'assistant';
   content: string;
   at: string;
+  /** Fournisseur de la réponse, si le script fournit cette information. */
+  provider?: CoachProvider;
   /** Affiche le message d'aide fixe sous ce message. */
   crisis?: boolean;
   /** Réponse pas encore vue : compte dans le badge du bouton flottant. */
@@ -89,6 +92,7 @@ export const useCoachStore = create<CoachState>((set, get) => {
         role: 'assistant',
         content: result.text,
         at: nowIso(),
+        provider: result.provider,
         unread: get().isOpen ? undefined : true,
       });
     }

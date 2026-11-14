@@ -13,9 +13,10 @@
  *
  * Après toute modification du script : Déployer > Gérer les déploiements > Modifier > Nouvelle version.
  *
- * Coach : ajoute CLAUDE_API_KEY et GEMINI_API_KEY dans les propriétés du script. Les clés restent ici,
+ * Coach : ajoute CLAUDE_API_KEY, OPENAI_API_KEY et GEMINI_API_KEY dans les propriétés du script.
+ * Ordre : Claude, OpenAI, Gemini ; une clé absente ou un appel en échec fait passer au suivant. Les clés restent ici,
  * hors de l'APK. La clé Gemini doit venir d'un projet avec facturation : sur l'offre gratuite, Google
- * peut relire le contenu. GEMINI_MODEL est facultatif.
+ * peut relire le contenu. OPENAI_MODEL (défaut gpt-4.1-mini) et GEMINI_MODEL sont facultatifs.
  * NVIDIA (build.nvidia.com, Nemotron 3.5 Super VL) : ajoute NVIDIA_API_KEY (clé « nvapi-… »).
  * NVIDIA_MODEL est facultatif. L'offre d'essai NVIDIA n'est pas prévue pour des données personnelles.
  * Dernier recours facultatif : FREE_API_URL (…/chat/completions), FREE_MODEL et FREE_API_KEY d'un service
@@ -25,12 +26,13 @@
 var TABLES = ['checkins', 'archetype_scores', 'program_log', 'goals', 'reviews'];
 var SYNCED_AT = '_synced_at';
 var CLAUDE_MODEL = 'claude-opus-5-5';
+var OPENAI_MODEL = 'gpt-4.1-mini';
 var GEMINI_MODEL = 'gemini-3.6-flash';
 var NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 var NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
 var COACH_MAX_TOKENS = 16000;
-// Quatre services au plus : 60 s chacun laissent le temps de tous les essayer avant que l'app abandonne (270 s).
-var COACH_TIMEOUT_SECONDS = 60;
+// Cinq services au plus : 45 s chacun laissent le temps de tous les essayer avant que l'app abandonne (270 s).
+var COACH_TIMEOUT_SECONDS = 45;
 
 function doPost(e) {
   try {
@@ -75,42 +77,83 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Essaie Claude, Gemini, NVIDIA, puis le service gratuit. Rien n'est écrit dans la feuille ni dans les journaux. */
+/** Essaie les fournisseurs configurés ; les journaux ne contiennent ni les messages ni les clés. */
 function coach_(body) {
   var props = PropertiesService.getScriptProperties();
   var claudeKey = props.getProperty('CLAUDE_API_KEY');
+  var openaiKey = props.getProperty('OPENAI_API_KEY');
   var geminiKey = props.getProperty('GEMINI_API_KEY');
   var nvidiaKey = props.getProperty('NVIDIA_API_KEY');
   var freeUrl = props.getProperty('FREE_API_URL');
-  if (!claudeKey && !geminiKey && !nvidiaKey && !freeUrl) {
+  if (!claudeKey && !openaiKey && !geminiKey && !nvidiaKey && !freeUrl) {
     return {
       ok: false,
-      error: 'Ajoute CLAUDE_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY ou FREE_API_URL dans les propriétés du script.',
+      error: 'Ajoute CLAUDE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY ou FREE_API_URL dans les propriétés du script.',
     };
   }
   var reply;
+  var attempts = [];
   if (claudeKey) {
-    reply = attempt_(askClaude_, claudeKey, body);
-    if (reply.ok || reply.final) return reply;
+    reply = attempt_(askClaude_, claudeKey, body, 'anthropic', attempts);
+    if (reply.ok || reply.final) return finishAttempts_(reply, attempts);
+  }
+  if (openaiKey) {
+    reply = attempt_(askOpenAIProvider_, openaiKey, body, 'openai', attempts);
+    if (reply.ok || reply.final) return finishAttempts_(reply, attempts);
   }
   if (geminiKey) {
-    reply = attempt_(askGemini_, geminiKey, body);
-    if (reply.ok || reply.final) return reply;
+    reply = attempt_(askGemini_, geminiKey, body, 'gemini', attempts);
+    if (reply.ok || reply.final) return finishAttempts_(reply, attempts);
   }
   if (nvidiaKey) {
-    reply = attempt_(askNvidia_, nvidiaKey, body);
-    if (reply.ok || reply.final) return reply;
+    reply = attempt_(askNvidia_, nvidiaKey, body, 'nvidia', attempts);
+    if (reply.ok || reply.final) return finishAttempts_(reply, attempts);
   }
-  if (freeUrl) reply = attempt_(askFree_, props.getProperty('FREE_API_KEY'), body);
+  if (freeUrl) {
+    reply = attempt_(askFree_, props.getProperty('FREE_API_KEY'), body, 'fallback', attempts);
+  }
+  if (reply && !reply.ok) reply.attempts = attempts;
   return reply;
 }
 
-function attempt_(ask, key, body) {
+function finishAttempts_(reply, attempts) {
+  if (reply.final && attempts.length) reply.attempts = attempts;
+  return reply;
+}
+
+/** Journalise uniquement le nom du fournisseur et son résultat, jamais la requête ni la clé. */
+function attempt_(ask, key, body, provider, attempts) {
+  var result;
   try {
-    return ask(key, body);
+    result = ask(key, body);
   } catch (err) {
-    return { ok: false, error: 'Service du coach injoignable.' };
+    result = {
+      ok: false,
+      error: 'Service du coach injoignable.',
+      reason: /timeout|timed out/i.test(String(err)) ? 'timeout' : 'network',
+    };
   }
+  result.provider = provider;
+  logProviderAttempt_(provider, result);
+  if (result.ok || result.final) return result;
+  var attempt = {
+    provider: provider,
+    status: result.status || null,
+    reason: result.reason || (result.status ? 'http' : 'unavailable'),
+  };
+  attempts.push(attempt);
+  return result;
+}
+
+function logProviderAttempt_(provider, result) {
+  if (typeof console === 'undefined' || !console.log) return;
+  console.log(JSON.stringify({
+    event: 'coach_provider',
+    provider: provider,
+    result: result.final ? 'refused' : result.ok ? 'ok' : 'failed',
+    status: result.status || null,
+    reason: result.reason || null,
+  }));
 }
 
 function askClaude_(key, body) {
@@ -132,11 +175,7 @@ function askClaude_(key, body) {
   );
   if (res.status !== 200) return refused_(res.status);
   if (res.data.stop_reason === 'refusal') {
-    return {
-      ok: false,
-      final: true,
-      error: 'Le coach ne peut pas répondre à cette demande. Reformule-la, ou parles-en à quelqu’un de confiance.',
-    };
+    return safetyRefusal_();
   }
   var text = res.data.content
     .filter(function (block) {
@@ -147,6 +186,15 @@ function askClaude_(key, body) {
     })
     .join('');
   return textReply_(text, res.data.stop_reason === 'max_tokens');
+}
+
+/** OpenAI officiel ; le modèle reste configurable sans reconstruire l'app. */
+function askOpenAIProvider_(key, body) {
+  var model = PropertiesService.getScriptProperties().getProperty('OPENAI_MODEL') || OPENAI_MODEL;
+  return askOpenAI_('https://api.openai.com/v1/chat/completions', model, key, body, {
+    max_completion_tokens: COACH_MAX_TOKENS,
+    store: false,
+  });
 }
 
 function askGemini_(key, body) {
@@ -195,6 +243,7 @@ function askOpenAI_(url, model, key, body, options) {
   var res = post_(url, key ? { Authorization: 'Bearer ' + key } : {}, payload);
   if (res.status !== 200) return refused_(res.status);
   var choice = res.data.choices[0];
+  if (choice.message.refusal || choice.finish_reason === 'content_filter') return safetyRefusal_();
   // Certains modèles laissent leur raisonnement entre balises <think> dans la réponse.
   var text = (choice.message.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   return textReply_(text, choice.finish_reason === 'length');
@@ -213,8 +262,21 @@ function post_(url, headers, payload) {
   return { status: status, data: status === 200 ? JSON.parse(res.getContentText()) : null };
 }
 
+function safetyRefusal_() {
+  return {
+    ok: false,
+    final: true,
+    error: 'Le coach ne peut pas répondre à cette demande. Reformule-la, ou parles-en à quelqu’un de confiance.',
+  };
+}
+
 function refused_(status) {
-  return { ok: false, error: 'Le service du coach a refusé la demande (HTTP ' + status + ').' };
+  return {
+    ok: false,
+    status: status,
+    reason: 'http',
+    error: 'Le service du coach a refusé la demande (HTTP ' + status + ').',
+  };
 }
 
 function textReply_(text, truncated) {
@@ -222,6 +284,7 @@ function textReply_(text, truncated) {
   if (clean) return { ok: true, text: clean };
   return {
     ok: false,
+    reason: truncated ? 'truncated' : 'empty',
     error: truncated
       ? 'Le coach n’a pas fini de réfléchir. Réessaie avec une question plus courte.'
       : 'Le coach n’a rien répondu. Réessaie.',

@@ -33,6 +33,7 @@ import {
 } from '@/content/coach';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useCoachStore, type CoachMessage } from '@/stores/coach.store';
+import { coachProviderLabel } from '@/services/coach.service';
 import { useVoiceStore, type VoicePhase } from '@/stores/voice.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { radii, spacing } from '@/theme';
@@ -143,6 +144,11 @@ export function CoachScreen() {
           <Text selectable style={styles.body}>
             {item.content}
           </Text>
+          {item.provider ? (
+            <Text style={styles.provider}>
+              Réponse via {coachProviderLabel(item.provider)}
+            </Text>
+          ) : null}
           {canSpeak ? (
             <ListenButton
               active={speakingId === item.id}
@@ -280,6 +286,7 @@ function createStyles(
       backgroundColor: colors.primarySoft,
     },
     bilanNote: { ...typography.caption, textAlign: 'center' },
+    provider: { ...typography.caption, color: colors.mutedForeground },
     coachCard: {
       gap: spacing.sm,
       borderLeftWidth: 4,

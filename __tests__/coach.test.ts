@@ -108,7 +108,7 @@ describe('demande au coach', () => {
 
     const reply = await askCoach(QUESTION, '2026-10-31');
 
-    expect(reply).toEqual({ ok: true, text: 'Respire.' });
+    expect(reply).toEqual({ ok: true, text: 'Respire.', provider: 'local' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(`${COACH_URL}/chat/completions`);
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -142,7 +142,11 @@ describe('demande au coach', () => {
 
   it('retire le raisonnement resté dans le texte', async () => {
     fetchMock.mockResolvedValue(answer('<think>hmm</think>\nCourt pas.'));
-    expect(await askCoach(QUESTION)).toEqual({ ok: true, text: 'Court pas.' });
+    expect(await askCoach(QUESTION)).toEqual({
+      ok: true,
+      text: 'Court pas.',
+      provider: 'local',
+    });
   });
 
   it('garde le détail d’un refus du serveur hors de l’écran', async () => {
@@ -180,6 +184,7 @@ describe('passage par le script', () => {
     expect(await askCoach(QUESTION)).toEqual({
       ok: true,
       text: 'Le serveur répond.',
+      provider: 'local',
     });
     expect(calledUrl(1)).toBe(`${COACH_URL}/chat/completions`);
   });
@@ -240,6 +245,8 @@ describe('passage par le script', () => {
 
   it('dit où partent les données', () => {
     expect(coachPrivacyNote(true)).toContain('Anthropic');
+    expect(coachPrivacyNote(true)).toContain('OpenAI');
+    expect(coachPrivacyNote(true)).toContain('Google');
     expect(coachPrivacyNote(false)).toContain('ton ordinateur');
   });
 });

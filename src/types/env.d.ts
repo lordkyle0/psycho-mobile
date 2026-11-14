@@ -11,6 +11,6 @@ declare module '@env' {
   export const PSYCHO_COACH_MODEL: string | undefined;
   /** Jeton du serveur, facultatif */
   export const PSYCHO_COACH_TOKEN: string | undefined;
-  /** true = le coach passe par le script Google, qui garde les clés Claude et Gemini */
+  /** true = le coach passe par le script Google, qui garde les clés Claude, OpenAI et Gemini */
   export const PSYCHO_COACH_VIA_SCRIPT: string | undefined;
 }

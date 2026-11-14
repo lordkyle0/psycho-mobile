@@ -87,7 +87,7 @@ export function voicePrivacyNote(onDevice: boolean): string {
 /** Le bilan part sans autre geste : la personne doit le savoir avant d'activer ce retour. */
 export function bilanReactionNote(viaScript: boolean): string {
   return viaScript
-    ? 'À la validation, ton bilan est envoyé à Anthropic, à Google ou au service de secours réglé dans ton script, sans autre geste de ta part. Le retour t’attend derrière le bouton 💬. Le dimanche, c’est la synthèse de ta semaine.'
+    ? 'À la validation, ton bilan est envoyé à Anthropic, à OpenAI, à Google ou au service de secours réglé dans ton script, sans autre geste de ta part. Le retour t’attend derrière le bouton 💬. Le dimanche, c’est la synthèse de ta semaine.'
     : 'À la validation, le coach lit ton bilan sans autre geste de ta part. Le retour t’attend derrière le bouton 💬. Le dimanche, c’est la synthèse de ta semaine.';
 }
 
@@ -236,7 +236,7 @@ ${library}
 /** Dit où partent les données : ce texte doit suivre la configuration réelle. */
 export function coachPrivacyNote(viaScript: boolean): string {
   return viaScript
-    ? 'Pour te répondre, un résumé de ton carnet et tes échanges sont envoyés à Anthropic, à Google ou au service de secours réglé dans ton script.'
+    ? 'Pour te répondre, un résumé de ton carnet et tes échanges sont envoyés à Anthropic, à OpenAI, à Google ou au service de secours réglé dans ton script.'
     : 'Tes échanges restent sur ce téléphone et sur ton ordinateur.';
 }
 
