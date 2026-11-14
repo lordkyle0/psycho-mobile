@@ -42,6 +42,9 @@ function goal(status: Goal['status'], progress: number): Goal {
     recurring: null,
     series_id: null,
     parent_id: null,
+    metric: null,
+    threshold: null,
+    target_days: null,
   };
 }
 

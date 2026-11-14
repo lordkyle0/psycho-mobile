@@ -1,4 +1,5 @@
 import type { ArchetypeKey } from '@/content/archetypes';
+import type { GoalMeasure } from './goal-measure.service';
 import {
   addDays,
   nowIso,
@@ -241,6 +242,23 @@ export interface Goal {
   series_id: string | null;
   /** Objectif d'un horizon plus long dont celui-ci est une étape. */
   parent_id: string | null;
+  /** Suivi automatique d'après les bilans (voir goal-measure.service) ; null : suivi à la main. */
+  metric: string | null;
+  threshold: number | null;
+  target_days: number | null;
+}
+
+/** Valeurs des colonnes de suivi automatique ; null retire le suivi. */
+export function measureColumns(measure: GoalMeasure | null) {
+  return {
+    metric: measure?.metric ?? null,
+    threshold: measure?.threshold ?? null,
+    target_days: measure?.days ?? null,
+  };
+}
+
+export function listGoalsWithMeasure(): Goal[] {
+  return listRows<Goal>('goals', g => !!g.metric);
 }
 
 /** Horizon juste en dessous, pour découper un objectif en étapes. */
@@ -272,6 +290,7 @@ export async function createGoal(
   title: string,
   archetype: ArchetypeKey | null = null,
   parentId: string | null = null,
+  measure: GoalMeasure | null = null,
 ): Promise<string> {
   const id = uuid();
   await upsert('goals', id, {
@@ -284,6 +303,7 @@ export async function createGoal(
     archetype,
     created_at: nowIso(),
     parent_id: parentId,
+    ...measureColumns(measure),
   });
   return id;
 }
@@ -293,7 +313,15 @@ export function updateGoal(
   values: Partial<
     Pick<
       Goal,
-      'title' | 'notes' | 'status' | 'progress' | 'archetype' | 'recurring'
+      | 'title'
+      | 'notes'
+      | 'status'
+      | 'progress'
+      | 'archetype'
+      | 'recurring'
+      | 'metric'
+      | 'threshold'
+      | 'target_days'
     >
   >,
 ): Promise<void> {
@@ -341,6 +369,9 @@ export async function rollRecurringGoals(now = new Date()): Promise<number> {
       recurring: 1,
       series_id: series,
       parent_id: row.parent_id ?? null,
+      metric: row.metric ?? null,
+      threshold: row.threshold ?? null,
+      target_days: row.target_days ?? null,
     });
     created++;
   }

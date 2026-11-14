@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RingChart } from '@/components/charts';
+import { GoalTracking } from '@/components/goals/GoalTracking';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,13 +20,12 @@ import {
   STEP_PERIOD,
   updateGoal,
   type Goal,
-  type GoalStatus,
 } from '@/services/journal.service';
+import { guessMeasure } from '@/services/goal-measure.service';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
 import { PERIOD_LABELS, periodKey, type Period } from '@/utils/dates';
-import { buildRing } from '@/utils/stats';
 
 const REPEAT_LABELS: Record<Period, string> = {
   day: 'chaque jour',
@@ -37,8 +36,6 @@ const REPEAT_LABELS: Record<Period, string> = {
 };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GoalDetail'>;
-
-const STATUSES: GoalStatus[] = ['todo', 'doing', 'done', 'dropped'];
 
 export function GoalDetailScreen({ route, navigation }: Props) {
   const { typography } = useTheme();
@@ -89,8 +86,6 @@ function Editor({
   const profile = useSettingsStore(s => s.profile) ?? 'integral';
   const [title, setTitle] = useState(goal.title);
   const [notes, setNotes] = useState(goal.notes ?? '');
-  const [status, setStatus] = useState(goal.status);
-  const [progress, setProgress] = useState(goal.progress ?? 0);
   const [archetype, setArchetype] = useState(goal.archetype);
   const [recurring, setRecurring] = useState(!!goal.recurring);
   const [stepTitle, setStepTitle] = useState('');
@@ -115,6 +110,7 @@ function Editor({
       trimmed,
       archetype,
       goal.id,
+      guessMeasure(trimmed, stepPeriod),
     );
   };
 
@@ -133,25 +129,6 @@ function Editor({
     },
     [goal],
   );
-
-  const changeStatus = (s: GoalStatus) => {
-    setStatus(s);
-    if (s === 'done') {
-      setProgress(100);
-      updateGoal(goal.id, { status: s, progress: 100 });
-    } else {
-      updateGoal(goal.id, { status: s });
-    }
-  };
-
-  const changeProgress = (delta: number) => {
-    const p = Math.max(0, Math.min(100, progress + delta));
-    const s: GoalStatus =
-      p === 100 ? 'done' : p > 0 && status === 'todo' ? 'doing' : status;
-    setProgress(p);
-    setStatus(s);
-    updateGoal(goal.id, { progress: p, status: s });
-  };
 
   const remove = () => {
     Alert.alert('Supprimer cet objectif ?', goal.title, [
@@ -211,6 +188,8 @@ function Editor({
           </Text>
         ) : null}
       </Card>
+
+      <GoalTracking goalId={goal.id} accent={accent} />
 
       {stepPeriod ? (
         <Card style={styles.card}>
@@ -274,44 +253,6 @@ function Editor({
           />
         </Card>
       ) : null}
-
-      <Card style={styles.card}>
-        <Text style={styles.h3}>Statut et progression</Text>
-        <View style={styles.wrapRow}>
-          {STATUSES.map(s => (
-            <Chip
-              key={s}
-              label={GOAL_STATUS_LABELS[s]}
-              selected={status === s}
-              onPress={() => changeStatus(s)}
-            />
-          ))}
-        </View>
-        <View style={styles.progressRow}>
-          <RingChart
-            model={buildRing(progress, 100, 'progression')}
-            color={status === 'done' ? colors.success : accent}
-            size={110}
-          />
-          <View style={styles.steps}>
-            <Button
-              title="+10 %"
-              variant="outline"
-              onPress={() => changeProgress(10)}
-            />
-            <Button
-              title="+25 %"
-              variant="outline"
-              onPress={() => changeProgress(25)}
-            />
-            <Button
-              title="−10 %"
-              variant="ghost"
-              onPress={() => changeProgress(-10)}
-            />
-          </View>
-        </View>
-      </Card>
 
       <Card style={styles.card}>
         <Text style={styles.h3}>Archétype associé</Text>
@@ -378,12 +319,6 @@ function createStyles(
       gap: spacing.sm,
     },
     wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    progressRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.lg,
-    },
-    steps: { flex: 1, gap: spacing.sm },
     multiline: {
       minHeight: 160,
       textAlignVertical: 'top',

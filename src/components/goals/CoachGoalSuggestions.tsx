@@ -10,6 +10,7 @@ import {
   suggestGoals,
   type GoalSuggestion,
 } from '@/services/goal-suggestions.service';
+import { describeMeasure } from '@/services/goal-measure.service';
 import { createGoal } from '@/services/journal.service';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
@@ -50,7 +51,14 @@ export function CoachGoalSuggestions({
 
   const accept = async (suggestion: GoalSuggestion) => {
     remove(suggestion.title);
-    await createGoal(period, periodKey, suggestion.title, suggestion.archetype);
+    await createGoal(
+      period,
+      periodKey,
+      suggestion.title,
+      suggestion.archetype,
+      null,
+      suggestion.measure,
+    );
   };
 
   return (
@@ -81,6 +89,11 @@ export function CoachGoalSuggestions({
                 {s.title}
               </Text>
               {s.why ? <Text style={styles.muted}>{s.why}</Text> : null}
+              {s.measure ? (
+                <Text style={styles.auto}>
+                  ⟳ Suivi automatique : {describeMeasure(s.measure)}
+                </Text>
+              ) : null}
             </View>
             <IconButton
               icon="➕"
@@ -113,6 +126,7 @@ function createStyles(
     flex: { flex: 1, gap: spacing.xs },
     title: typography.label,
     muted: typography.bodySmall,
+    auto: { ...typography.caption, color: colors.primary },
     error: { ...typography.label, color: colors.danger },
   });
 }

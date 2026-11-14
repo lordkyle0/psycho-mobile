@@ -14,6 +14,7 @@ import {
 } from '@/navigation/navigation-ref';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { startCoachMemory } from '@/services/coach-memory.service';
+import { startGoalMeasureMonitoring } from '@/services/goal-measure.service';
 import { rollRecurringGoals } from '@/services/journal.service';
 import { hydrateDb } from '@/services/local-db.service';
 import {
@@ -79,6 +80,7 @@ function AppContent() {
     const stopReminders = startReminderMonitoring();
     const stopWidget = startWidgetMonitoring();
     const stopMemory = startCoachMemory();
+    const stopGoalMeasures = startGoalMeasureMonitoring();
     // Au démarrage et au retour dans l'app : un nouveau jour peut avoir commencé.
     rollRecurringGoals();
     const goalsSub = AppState.addEventListener('change', state => {
@@ -91,6 +93,7 @@ function AppContent() {
       stopReminders();
       stopWidget();
       stopMemory();
+      stopGoalMeasures();
       goalsSub.remove();
     };
   }, [ready]);

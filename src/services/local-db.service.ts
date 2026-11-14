@@ -55,6 +55,11 @@ export const SYNC_TABLES = {
     series_id: 'text',
     // Objectif d'un horizon plus long dont celui-ci est une étape.
     parent_id: 'text',
+    // Suivi automatique d'après les bilans : sleep_hours, mood, energy, stress, bilan, practices.
+    metric: 'text',
+    // Seuil du jour (7 h, 4/5…) et nombre de jours où il doit être atteint.
+    threshold: 'real',
+    target_days: 'int',
   },
   reviews: { period: 'text', period_key: 'text', rating: 'int', note: 'text' },
 } as const satisfies Record<string, Record<string, ColType>>;

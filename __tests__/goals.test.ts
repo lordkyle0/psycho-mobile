@@ -89,3 +89,62 @@ describe('suggestions d’objectifs', () => {
     ).toContain('dans la journée');
   });
 });
+
+describe('mesure des objectifs proposés', () => {
+  const reply = (goals: object[]) => JSON.stringify({ goals });
+
+  it('garde la mesure du coach, bornée à la période', () => {
+    const [goal] = parseGoalSuggestions(
+      reply([
+        {
+          title: 'Dormir 7 h au moins 4 nuits',
+          archetype: null,
+          why: 'Sommeil court.',
+          measure: { metric: 'sleep_hours', threshold: 7, days: 4 },
+        },
+      ]),
+      'masculin',
+      [],
+      'week',
+    );
+    expect(goal.measure).toEqual({
+      metric: 'sleep_hours',
+      threshold: 7,
+      days: 4,
+    });
+
+    const [day] = parseGoalSuggestions(
+      reply([
+        {
+          title: 'Rester calme',
+          measure: { metric: 'stress', threshold: 9, days: 5 },
+        },
+      ]),
+      'masculin',
+      [],
+      'day',
+    );
+    expect(day.measure).toEqual({ metric: 'stress', threshold: 5, days: 1 });
+  });
+
+  it("devine la mesure quand le coach l'oublie, et n'en invente pas", () => {
+    const goals = parseGoalSuggestions(
+      reply([
+        { title: 'Dormir 7 heures pendant 4 jours', measure: null },
+        {
+          title: 'Lire un psaume',
+          measure: { metric: 'inconnue', threshold: 1, days: 1 },
+        },
+      ]),
+      'masculin',
+      [],
+      'week',
+    );
+    expect(goals[0].measure).toEqual({
+      metric: 'sleep_hours',
+      threshold: 7,
+      days: 4,
+    });
+    expect(goals[1].measure).toBeNull();
+  });
+});

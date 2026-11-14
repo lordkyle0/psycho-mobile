@@ -14,6 +14,13 @@ import { useEnv } from '@/hooks/useEnv';
 import { ARCHETYPES } from '@/content/archetypes';
 import { coachPrivacyNote, WEEK_REVIEW_FAILED } from '@/content/coach';
 import { useCoachStore, weekReviewOf } from '@/stores/coach.store';
+import {
+  describeMeasure,
+  guessMeasure,
+  measureGoal,
+  MEASURE_METRICS,
+} from '@/services/goal-measure.service';
+import { IconButton } from '@/components/ui/IconButton';
 import { useDbQuery } from '@/hooks/useDb';
 import {
   createGoal,
@@ -24,6 +31,7 @@ import {
   type Goal,
   type GoalStatus,
   type Review,
+  updateGoal,
 } from '@/services/journal.service';
 import { useTheme } from '@/theme/ThemeContext';
 import { spacing } from '@/theme';
@@ -90,7 +98,15 @@ export function GoalsScreen() {
     const trimmed = title.trim();
     if (!trimmed) return;
     setTitle('');
-    await createGoal(period, key, trimmed);
+    // « Dormir 7 h pendant 4 jours » : l'app reconnaît ce qu'elle peut compter seule.
+    await createGoal(
+      period,
+      key,
+      trimmed,
+      null,
+      null,
+      guessMeasure(trimmed, period),
+    );
   };
 
   const isCurrent = key === periodKey(period, new Date());
@@ -201,6 +217,8 @@ function GoalRow({ goal, statusColor }: { goal: Goal; statusColor: string }) {
   );
   const navigation = useNavigation();
   const a = goal.archetype ? ARCHETYPES[goal.archetype] : null;
+  const measured = measureGoal(goal);
+  const done = goal.status === 'done';
 
   return (
     <Pressable
@@ -227,11 +245,36 @@ function GoalRow({ goal, statusColor }: { goal: Goal; statusColor: string }) {
           <Text style={[styles.status, { color: statusColor }]}>
             {GOAL_STATUS_LABELS[goal.status]}
           </Text>
+          {measured ? null : (
+            <IconButton
+              icon={done ? '✓' : '○'}
+              label={
+                done
+                  ? 'Marquer comme pas encore atteint'
+                  : 'Marquer comme atteint'
+              }
+              onPress={() =>
+                updateGoal(
+                  goal.id,
+                  done
+                    ? { status: 'doing', progress: 50 }
+                    : { status: 'done', progress: 100 },
+                )
+              }
+            />
+          )}
         </View>
         <ProgressBar
           value={goal.status === 'done' ? 100 : goal.progress}
           color={statusColor}
         />
+        {measured ? (
+          <Text style={styles.auto}>
+            {MEASURE_METRICS[measured.measure.metric].emoji} {measured.count}/
+            {measured.target} · {describeMeasure(measured.measure)} · rempli par
+            tes bilans
+          </Text>
+        ) : null}
         {goal.notes ? (
           <Text style={styles.muted} numberOfLines={2}>
             {goal.notes}
@@ -351,6 +394,7 @@ function createStyles(
     caption: typography.caption,
     muted: typography.bodySmall,
     link: { ...typography.caption, color: colors.primary },
+    auto: { ...typography.caption, color: colors.primary },
     status: { ...typography.caption, fontWeight: '700' },
     strike: { textDecorationLine: 'line-through', opacity: 0.7 },
     between: {
